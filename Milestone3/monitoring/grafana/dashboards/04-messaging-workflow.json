@@ -1,0 +1,211 @@
+{
+  "title": "04 - Messaging, Outbox & Workflows",
+  "uid": "sh-04-messaging-workflow",
+  "tags": [
+    "smarthospital",
+    "messaging",
+    "events"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Outbox Pending Total",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum(sh_outbox_pending) or vector(0)",
+          "legendFormat": "pending",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Max Outbox Age (s)",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "max(sh_outbox_oldest_age_s) or vector(0)",
+          "legendFormat": "age s",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Dead-Lettered Events",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum(sh_events_dead_lettered_total) or vector(0)",
+          "legendFormat": "dlq",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Open Failed Work",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum(sh_failed_work_open) or vector(0)",
+          "legendFormat": "failed_work",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Events Published vs Consumed/s",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum by (event_type) (rate(sh_events_published_total[1m]))",
+          "legendFormat": "pub:{{event_type}}",
+          "refId": "A"
+        },
+        {
+          "expr": "sum by (event_type) (rate(sh_events_consumed_total[1m]))",
+          "legendFormat": "sub:{{event_type}}",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Event Processing p95 Latency (ms)",
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, event_type) (rate(sh_events_latency_ms_bucket[5m])))",
+          "legendFormat": "{{event_type}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Outbox Pending & Oldest Age by Service",
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sh_outbox_pending",
+          "legendFormat": "pending {{service}}",
+          "refId": "A"
+        },
+        {
+          "expr": "sh_outbox_oldest_age_s",
+          "legendFormat": "age_s {{service}}",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Dead-Lettered, Duplicates & Failed Work",
+      "gridPos": {
+        "x": 12,
+        "y": 11,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum by (service, event_type) (sh_events_dead_lettered_total)",
+          "legendFormat": "dlq {{service}}/{{event_type}}",
+          "refId": "A"
+        },
+        {
+          "expr": "sum by (service, event_type) (sh_events_duplicates_total)",
+          "legendFormat": "dup {{service}}/{{event_type}}",
+          "refId": "B"
+        },
+        {
+          "expr": "sum by (service, kind) (sh_failed_work_open)",
+          "legendFormat": "failed {{service}}/{{kind}}",
+          "refId": "C"
+        }
+      ]
+    }
+  ]
+}

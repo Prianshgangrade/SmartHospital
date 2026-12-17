@@ -42,6 +42,7 @@ testpaths = [
   "data",
   "tools",
   "experiments",
+  "frontend",
   "tests",
 ]
 markers = [

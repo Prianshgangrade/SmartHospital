@@ -123,3 +123,131 @@ def test_EVT_outbox_relay_duplicate_malformed_dlq_and_redrive(tmp_path):
         assert s.get(ProcessedEvent, (env3["event_id"], "billing-service")) is not None
     assert purge_dlq(bus, "billing-service") >= 0
     _ = (metrics, InMemoryBus)
+
+
+def test_EVT_prometheus_metrics_endpoint_and_service_bus_adapter():
+    from types import SimpleNamespace
+
+    from common.events.bus import ServiceBusBus
+    from scripts.setup_servicebus import apply_topology
+
+    # Verify Prometheus /metrics exposition via create_app
+    app = create_app("billing-service", engine=make_engine(url="sqlite://"), bus=InMemoryBus(), start_background=False)
+    c = TestClient(app)
+    c.get("/ready")
+    m = c.get("/metrics")
+    assert m.status_code == 200
+    assert "sh_process_up" in m.text
+
+    # Mock ServiceBusClient + ServiceBusAdministrationClient
+    sent: list[object] = []
+    actions: list[str] = []
+
+    class _FakeSender:
+        def send_messages(self, msg):
+            sent.append(msg)
+
+        def close(self):
+            actions.append("sender_close")
+
+    class _FakeRx:
+        def __init__(self, body: bytes):
+            self._msg = SimpleNamespace(
+                body=[body],
+                delivery_count=1,
+                message_id="mid-1",
+                subject="PatientRegistered",
+                dead_letter_reason="bad",
+                dead_letter_error_description="schema",
+            )
+
+        def receive_messages(self, **_kw):
+            return [self._msg]
+
+        def complete_message(self, _m):
+            actions.append("complete")
+
+        def abandon_message(self, _m):
+            actions.append("abandon")
+
+        def dead_letter_message(self, _m, **_kw):
+            actions.append("dead_letter")
+
+        def peek_messages(self, **_kw):
+            return [self._msg]
+
+        def close(self):
+            actions.append("rx_close")
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_a):
+            return False
+
+    env = build_envelope(
+        "PatientRegistered",
+        {"patient_id": "P-SB1", "payer_type": "self", "consent_recorded": True},
+        producer="patient-service",
+        correlation_id="c-sb-1",
+    )
+
+    class _FakeClient:
+        def get_topic_sender(self, _topic):
+            return _FakeSender()
+
+        def get_subscription_receiver(self, _topic, _sub, **_kw):
+            return _FakeRx(json.dumps(env).encode())
+
+        def close(self):
+            actions.append("client_close")
+
+    class _FakeAdmin:
+        def __init__(self):
+            self.topics: set[str] = set()
+            self.subs: dict[str, set[str]] = {}
+
+        def list_topics(self):
+            return [SimpleNamespace(name=n) for n in self.topics]
+
+        def create_topic(self, name, **_kw):
+            self.topics.add(name)
+
+        def list_subscriptions(self, t):
+            return [SimpleNamespace(name=n) for n in self.subs.get(t, set())]
+
+        def create_subscription(self, t, s, **_kw):
+            self.subs.setdefault(t, set()).add(s)
+
+        def list_rules(self, _t, _s):
+            return [SimpleNamespace(name="$Default")]
+
+        def delete_rule(self, _t, _s, _r):
+            pass
+
+        def create_rule(self, _t, _s, _r, **_kw):
+            pass
+
+        def get_subscription_runtime_properties(self, _t, _s):
+            return SimpleNamespace(active_message_count=3)
+
+        def get_namespace_properties(self):
+            return SimpleNamespace(name="ns")
+
+    admin = _FakeAdmin()
+    sb = ServiceBusBus(namespace="ns.servicebus.windows.net", client=_FakeClient(), admin_client=admin)
+    sb.publish("patient-events", env)
+    assert len(sent) == 1
+    msgs = sb.receive("billing-service")
+    assert len(msgs) == 1 and msgs[0].message_id == "mid-1"
+    sb.complete(msgs[0])
+    sb.abandon(msgs[0])
+    sb.dead_letter(msgs[0], "bad")
+    assert len(sb.dead_letters("billing-service")) == 1
+    assert sb.pending_count("billing-service") == 3
+    assert sb.ping() is True
+    assert set(actions) >= {"complete", "abandon", "dead_letter"}
+    sb.close()
+
+    res = apply_topology(admin=admin)
+    assert res["topics_total"] == 7 and res["subscriptions_total"] == 26

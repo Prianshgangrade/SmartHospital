@@ -204,6 +204,7 @@ class McpServer:
             from contextlib import asynccontextmanager
 
             from fastapi import FastAPI
+            from fastapi.responses import Response
             mcp_app = self.mcp.streamable_http_app()
 
             @asynccontextmanager
@@ -214,6 +215,12 @@ class McpServer:
             app = FastAPI(lifespan=lifespan, title=f"{self.name}-mcp")
             app.get("/health")(lambda: {"status": "ok"})
             app.get("/ready")(lambda: {"status": "ready", "checks": {"tools": len(self.registry)}})
+            app.get("/metrics")(
+                lambda: Response(
+                    content=metrics.render_prometheus(f"{self.name}-mcp"),
+                    media_type="text/plain; version=0.0.4; charset=utf-8",
+                )
+            )
             app.mount("/", mcp_app)
             self._app = app
         return self._app

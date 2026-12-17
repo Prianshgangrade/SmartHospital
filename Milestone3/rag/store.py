@@ -57,6 +57,13 @@ class LocalStore(VectorStore):
         with self._db() as db:
             return db.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
 
+    def vector_dim(self) -> int | None:
+        with self._db() as db:
+            row = db.execute("SELECT vector FROM chunks LIMIT 1").fetchone()
+        if not row or not row[0]:
+            return None
+        return len(row[0]) // 4
+
     def search(self, vector, k, doc_types=None, source_ids=None):
         q = "SELECT id,source_id,title,doc_type,source,url,chunk_index,heading,content,vector FROM chunks"
         cond, args = [], []

@@ -79,6 +79,7 @@ jobs:
             build_push "${a//_/-}-agent" "agents/$a/Dockerfile"
           done
           build_push orchestrator agents/orchestrator/Dockerfile
+          build_push frontend frontend/Dockerfile
 
       - name: Scan pushed orchestrator image with Trivy
         if: env.READY == 'true'
@@ -98,6 +99,18 @@ jobs:
           VM_HOST: ${{ secrets.VM_HOST }}
           VM_USER: ${{ secrets.VM_USER }}
           VM_PASSWORD: ${{ secrets.VM_PASSWORD }}
+          LLM_MODE: ${{ secrets.LLM_MODE }}
+          AOAI_ENDPOINT: ${{ secrets.AOAI_ENDPOINT }}
+          AOAI_API_KEY: ${{ secrets.AOAI_API_KEY }}
+          AOAI_API_VERSION: ${{ secrets.AOAI_API_VERSION }}
+          CHAT_DEPLOYMENT: ${{ secrets.CHAT_DEPLOYMENT }}
+          EMBED_DEPLOYMENT: ${{ secrets.EMBED_DEPLOYMENT }}
+          STORAGE_ACCOUNT_URL: ${{ secrets.STORAGE_ACCOUNT_URL }}
+          STORAGE_CONNECTION_STRING: ${{ secrets.STORAGE_CONNECTION_STRING }}
+          INVOICE_CONTAINER: ${{ secrets.INVOICE_CONTAINER }}
+          BUS_BACKEND: ${{ secrets.BUS_BACKEND }}
+          SERVICEBUS_NAMESPACE: ${{ secrets.SERVICEBUS_NAMESPACE }}
+          SERVICEBUS_CONNECTION_STRING: ${{ secrets.SERVICEBUS_CONNECTION_STRING }}
         run: |
           sudo apt-get update && sudo apt-get install -y sshpass
           bash scripts/deploy_vm.sh --tag="${SHA_SHORT}"

@@ -4,6 +4,7 @@ from __future__ import annotations
 import threading
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from typing import Any
 
 from opentelemetry import metrics as otel_metrics
 
@@ -138,11 +139,19 @@ def observe(name: str, value: float, **dims: str) -> None:
         pass
 
 
-def register_gauge(name: str, callback: Callable[[], Iterable[tuple[float, dict[str, str]]]]) -> None:
+def register_gauge(
+    name: str,
+    callback: Callable[[], Iterable[tuple[float, dict[str, str]]]],
+    *,
+    replace: bool = False,
+) -> None:
     spec = METRICS.get(name)
-    if spec is None or spec.kind != "gauge" or name in _gauges:
+    if spec is None or spec.kind != "gauge" or (name in _gauges and not replace):
         return
+    already = name in _gauges
     _gauges[name] = callback
+    if already:
+        return
 
     def _cb(options):  # pragma: no cover - exporter path
         from opentelemetry.metrics import Observation
@@ -196,3 +205,183 @@ def record_opd_wait(department: str, wait_ms: float) -> None:
 def record_auth_failure(reason: str, service: str | None = None) -> None:
     from common import config
     add("sh.auth.failures", 1, reason=reason, service=service or config.service_name())
+
+
+_HTTP_TOTALS: dict[tuple[str, str, str], int] = {}
+_HTTP_HIST: dict[tuple[str, str], list[float]] = {}
+_DB_TOTALS: dict[tuple[str, str], int] = {}
+_DB_HIST: dict[tuple[str,], list[float]] = {}
+_DEP_TOTALS: dict[tuple[str, str, str], int] = {}
+_DEP_HIST: dict[tuple[str, str], list[float]] = {}
+_CB_OPEN_TOTALS: dict[tuple[str, str], int] = {}
+_RAG_TOTALS: dict[tuple[str, str, str], int] = {}
+_RAG_HIST: dict[tuple[str, str], list[float]] = {}
+_HIST_BUCKETS = (50.0, 100.0, 250.0, 500.0, 800.0, 1500.0, 5000.0, 15000.0, 60000.0)
+
+
+def _record_hist_locked(store: dict[Any, list[float]], key: tuple[Any, ...], value: float) -> None:
+    vec = store.get(key)
+    if vec is None:
+        vec = [0.0] * (len(_HIST_BUCKETS) + 3)  # buckets..., +Inf, sum, count
+        store[key] = vec
+    v = max(0.0, float(value))
+    for i, bound in enumerate(_HIST_BUCKETS):
+        if v <= bound:
+            vec[i] += 1.0
+    vec[len(_HIST_BUCKETS)] += 1.0
+    vec[len(_HIST_BUCKETS) + 1] += v
+    vec[len(_HIST_BUCKETS) + 2] += 1.0
+
+
+def record_http_request(method: str, status: int, duration_ms: float, service: str | None = None) -> None:
+    from common import config
+    svc = service or config.service_name()
+    sclass = f"{int(status) // 100}xx"
+    with _lock:
+        k = (svc, method.upper(), sclass)
+        _HTTP_TOTALS[k] = _HTTP_TOTALS.get(k, 0) + 1
+        _record_hist_locked(_HTTP_HIST, (svc, method.upper()), duration_ms)
+
+
+def record_db_query(duration_ms: float, service: str | None = None, *, ok: bool = True) -> None:
+    from common import config
+    svc = service or config.service_name()
+    outcome = "ok" if ok else "error"
+    with _lock:
+        _DB_TOTALS[(svc, outcome)] = _DB_TOTALS.get((svc, outcome), 0) + 1
+        _record_hist_locked(_DB_HIST, (svc,), duration_ms)
+
+
+def record_dependency_call(target: str, status_code: int | None, *, ok: bool, duration_ms: float,
+                           service: str | None = None) -> None:
+    from common import config
+    svc = service or config.service_name()
+    outcome = "ok" if ok else (f"{int(status_code) // 100}xx" if status_code else "error")
+    with _lock:
+        _DEP_TOTALS[(svc, target, outcome)] = _DEP_TOTALS.get((svc, target, outcome), 0) + 1
+        _record_hist_locked(_DEP_HIST, (svc, target), duration_ms)
+
+
+def record_circuit_open(target: str, service: str | None = None) -> None:
+    from common import config
+    svc = service or config.service_name()
+    with _lock:
+        _CB_OPEN_TOTALS[(svc, target)] = _CB_OPEN_TOTALS.get((svc, target), 0) + 1
+
+
+def record_rag_query(agent: str, *, empty: bool, latency_ms: float, service: str | None = None) -> None:
+    from common import config
+    svc = service or config.service_name()
+    res = "empty" if empty else "hit"
+    with _lock:
+        _RAG_TOTALS[(svc, agent, res)] = _RAG_TOTALS.get((svc, agent, res), 0) + 1
+        _record_hist_locked(_RAG_HIST, (svc, agent), latency_ms)
+
+
+def _prom_name(name: str) -> str:
+    return name.replace(".", "_")
+
+
+def _fmt_labels(items: Iterable[tuple[str, str]]) -> str:
+    parts = [f'{k}="{str(v).replace(chr(34), "")}"' for k, v in items if v is not None]
+    return "{" + ",".join(parts) + "}" if parts else ""
+
+
+def _emit_hist_block(lines: list[str], metric: str, help_text: str, label_names: tuple[str, ...],
+                     data: dict[Any, list[float]]) -> None:
+    if not data:
+        return
+    lines += [f"# HELP {metric} {help_text}", f"# TYPE {metric} histogram"]
+    for key, vec in sorted(data.items()):
+        base_dims = list(zip(label_names, key))
+        for i, b in enumerate(_HIST_BUCKETS):
+            lines.append(f"{metric}_bucket{_fmt_labels([*base_dims, ('le', str(int(b)))])} {int(vec[i])}")
+        lines.append(f"{metric}_bucket{_fmt_labels([*base_dims, ('le', '+Inf')])} {int(vec[len(_HIST_BUCKETS)])}")
+        lines.append(f"{metric}_sum{_fmt_labels(base_dims)} {vec[len(_HIST_BUCKETS) + 1]}")
+        lines.append(f"{metric}_count{_fmt_labels(base_dims)} {int(vec[len(_HIST_BUCKETS) + 2])}")
+
+
+def render_prometheus(service_name: str | None = None) -> str:
+    from common import config
+    svc = service_name or config.service_name()
+    lines: list[str] = [
+        "# HELP sh_process_up Smart Hospital service up indicator.",
+        "# TYPE sh_process_up gauge",
+        f'sh_process_up{{service="{svc}"}} 1',
+    ]
+    with _lock:
+        http_totals = dict(_HTTP_TOTALS)
+        http_hist = {k: list(v) for k, v in _HTTP_HIST.items()}
+        db_totals = dict(_DB_TOTALS)
+        db_hist = {k: list(v) for k, v in _DB_HIST.items()}
+        dep_totals = dict(_DEP_TOTALS)
+        dep_hist = {k: list(v) for k, v in _DEP_HIST.items()}
+        cb_totals = dict(_CB_OPEN_TOTALS)
+        rag_totals = dict(_RAG_TOTALS)
+        rag_hist = {k: list(v) for k, v in _RAG_HIST.items()}
+        totals = dict(_TOTALS)
+        obs = {k: list(v) for k, v in _OBS.items()}
+        gauges = dict(_gauges)
+
+    if http_totals:
+        lines += ["# HELP sh_http_requests_total HTTP requests handled.", "# TYPE sh_http_requests_total counter"]
+        for (s, m, sc), val in sorted(http_totals.items()):
+            lines.append(f"sh_http_requests_total{_fmt_labels([('service', s), ('method', m), ('status_class', sc)])} {val}")
+    _emit_hist_block(lines, "sh_http_request_duration_ms", "HTTP request latency in ms.", ("service", "method"), http_hist)
+
+    if db_totals:
+        lines += ["# HELP sh_db_queries_total Database queries executed.", "# TYPE sh_db_queries_total counter"]
+        for (s, out), val in sorted(db_totals.items()):
+            lines.append(f"sh_db_queries_total{_fmt_labels([('service', s), ('outcome', out)])} {val}")
+    _emit_hist_block(lines, "sh_db_query_duration_ms", "Database query duration in ms.", ("service",), db_hist)
+
+    if dep_totals:
+        lines += ["# HELP sh_dependency_requests_total Outbound HTTP dependency requests.", "# TYPE sh_dependency_requests_total counter"]
+        for (s, tgt, out), val in sorted(dep_totals.items()):
+            lines.append(f"sh_dependency_requests_total{_fmt_labels([('service', s), ('target', tgt), ('outcome', out)])} {val}")
+    _emit_hist_block(lines, "sh_dependency_duration_ms", "Outbound HTTP dependency duration in ms.", ("service", "target"), dep_hist)
+
+    if cb_totals:
+        lines += ["# HELP sh_circuit_breaker_open_total Circuit breaker trips.", "# TYPE sh_circuit_breaker_open_total counter"]
+        for (s, tgt), val in sorted(cb_totals.items()):
+            lines.append(f"sh_circuit_breaker_open_total{_fmt_labels([('service', s), ('target', tgt)])} {val}")
+
+    if rag_totals:
+        lines += ["# HELP sh_rag_queries_total RAG retrieval requests.", "# TYPE sh_rag_queries_total counter"]
+        for (s, ag, res), val in sorted(rag_totals.items()):
+            lines.append(f"sh_rag_queries_total{_fmt_labels([('service', s), ('agent', ag), ('result', res)])} {val}")
+    _emit_hist_block(lines, "sh_rag_duration_ms", "RAG retrieval duration in ms.", ("service", "agent"), rag_hist)
+
+    emitted_headers: set[str] = set()
+    for (name, dims), val in sorted(totals.items()):
+        p = _prom_name(name) + "_total"
+        if p not in emitted_headers:
+            lines += [f"# TYPE {p} counter"]
+            emitted_headers.add(p)
+        lines.append(f"{p}{_fmt_labels([('service', svc), *dims])} {val}")
+
+    for (name, dims), vals in sorted(obs.items()):
+        p = _prom_name(name)
+        if p not in emitted_headers:
+            lines += [f"# TYPE {p} histogram"]
+            emitted_headers.add(p)
+        base_dims = [("service", svc), *dims]
+        for b in _HIST_BUCKETS:
+            cnt = sum(1 for x in vals if x <= b)
+            lines.append(f"{p}_bucket{_fmt_labels([*base_dims, ('le', str(int(b)))])} {cnt}")
+        lines.append(f"{p}_bucket{_fmt_labels([*base_dims, ('le', '+Inf')])} {len(vals)}")
+        lines.append(f"{p}_sum{_fmt_labels(base_dims)} {sum(vals)}")
+        lines.append(f"{p}_count{_fmt_labels(base_dims)} {len(vals)}")
+
+    for name, cb in sorted(gauges.items()):
+        p = _prom_name(name)
+        if p not in emitted_headers:
+            lines += [f"# TYPE {p} gauge"]
+            emitted_headers.add(p)
+        try:
+            for val, d in cb():
+                lines.append(f"{p}{_fmt_labels([('service', svc), *sorted(d.items())])} {val}")
+        except Exception:  # noqa: S110
+            pass
+
+    return "\n".join(lines) + "\n"

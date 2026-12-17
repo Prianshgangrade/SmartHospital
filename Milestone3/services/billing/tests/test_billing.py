@@ -254,3 +254,44 @@ def test_logic_helpers():
     assert logic.stay_days(*[__import__("datetime").datetime(2026, 1, 1, 8), __import__("datetime").datetime(2026, 1, 1, 9)]) == 1
     with pytest.raises(ValueError):
         logic.parse_money("12.345")
+
+
+def test_blob_storage_roundtrip(tmp_path, monkeypatch):
+    from services.billing.app import pdf
+
+    monkeypatch.setattr(pdf.config, "work_dir", lambda *parts: tmp_path.joinpath(*parts[:-1], parts[-1]) if False else (tmp_path.joinpath(*parts[:-1]).mkdir(parents=True, exist_ok=True) or tmp_path.joinpath(*parts)))
+    blobs: dict[str, bytes] = {}
+
+    class _FakeDownloader:
+        def __init__(self, data: bytes):
+            self._data = data
+
+        def readall(self) -> bytes:
+            return self._data
+
+    class _FakeBlobClient:
+        def __init__(self, name: str):
+            self._name = name
+
+        def download_blob(self):
+            if self._name not in blobs:
+                raise KeyError(self._name)
+            return _FakeDownloader(blobs[self._name])
+
+    class _FakeContainer:
+        def create_container(self):
+            return None
+
+        def upload_blob(self, *, name: str, data: bytes, overwrite: bool = True, content_settings=None):
+            blobs[name] = data
+
+        def get_blob_client(self, name: str):
+            return _FakeBlobClient(name)
+
+    cc = _FakeContainer()
+    raw = pdf.make_pdf(["INVOICE INV-BLOB-1", "Total 100.00"])
+    name = pdf.save_pdf("INV-BLOB-1", raw, container_client=cc)
+    assert name == "INV-BLOB-1.pdf" and blobs["INV-BLOB-1.pdf"] == raw
+    (tmp_path / "invoices" / "INV-BLOB-1.pdf").unlink()
+    assert pdf.load_pdf("INV-BLOB-1", container_client=cc) == raw
+    assert pdf.load_pdf("INV-MISSING", container_client=cc) is None

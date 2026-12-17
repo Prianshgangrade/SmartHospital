@@ -6,13 +6,13 @@ from collections.abc import Callable
 from typing import Any
 
 from fastapi import FastAPI
-from fastapi.responses import JSONResponse
-from sqlalchemy import text
+from fastapi.responses import JSONResponse, Response
+from sqlalchemy import func, select, text
 
-from common import config
+from common import config, metrics
 from common import logging as shlog
 from common.admin_routes import router as admin_router
-from common.db import create_all, make_engine, make_session_factory
+from common.db import Outbox, create_all, make_engine, make_session_factory, utcnow
 from common.events.bus import get_bus
 from common.events.consumer import BaseConsumer
 from common.events.outbox import OutboxRelay
@@ -82,6 +82,10 @@ def create_app(service_name: str, routers: list | None = None, consumers: list[B
     def health():
         return {"status": "ok", "service": service_name}
 
+    @app.get("/metrics", tags=["platform"])
+    def prom_metrics():
+        return Response(content=metrics.render_prometheus(service_name), media_type="text/plain; version=0.0.4; charset=utf-8")
+
     @app.get("/ready", tags=["platform"])
     def ready():
         res: dict[str, str] = {}
@@ -101,4 +105,24 @@ def create_app(service_name: str, routers: list | None = None, consumers: list[B
         app.include_router(r)
     if include_admin_routes:
         app.include_router(admin_router)
+    if enable_relay and bus is not None:
+        def _outbox_pending():
+            try:
+                with sf() as s:
+                    cnt = s.scalar(select(func.count()).select_from(Outbox).where(Outbox.sent_at.is_(None))) or 0
+                return [(float(cnt), {})]
+            except Exception:  # noqa: BLE001
+                return []
+
+        def _outbox_oldest_age():
+            try:
+                with sf() as s:
+                    oldest = s.scalar(select(func.min(Outbox.created_at)).where(Outbox.sent_at.is_(None)))
+                age = max(0.0, (utcnow() - oldest).total_seconds()) if oldest is not None else 0.0
+                return [(age, {})]
+            except Exception:  # noqa: BLE001
+                return []
+
+        metrics.register_gauge("sh.outbox.pending", _outbox_pending, replace=True)
+        metrics.register_gauge("sh.outbox.oldest_age_s", _outbox_oldest_age, replace=True)
     return app

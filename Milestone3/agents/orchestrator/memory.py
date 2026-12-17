@@ -1,10 +1,24 @@
 """Orchestrator short-term (checkpointer) + long-term (patient_preferences) memory (06 section 8, D22)."""
 from __future__ import annotations
 
+import asyncio
+import base64
+import json
 import re
+from collections.abc import Iterator, Sequence
 from datetime import datetime
 from typing import Any
 
+from langchain_core.runnables import RunnableConfig
+from langgraph.checkpoint.base import (
+    BaseCheckpointSaver,
+    ChannelVersions,
+    Checkpoint,
+    CheckpointMetadata,
+    CheckpointTuple,
+    get_checkpoint_id,
+    get_checkpoint_metadata,
+)
 from langgraph.checkpoint.memory import MemorySaver
 from sqlalchemy import DateTime, String
 from sqlalchemy.orm import Mapped, mapped_column, sessionmaker
@@ -118,15 +132,243 @@ def purge_patient_memory(sf: sessionmaker, patient_id: str) -> int:
         return 1
 
 
+class PostgresJsonSaver(BaseCheckpointSaver):
+    """Durable PostgreSQL checkpointer using psycopg when langgraph-checkpoint-postgres is absent."""
+
+    def __init__(self, dsn: str | None = None, *, conn: Any = None):
+        super().__init__()
+        self._dsn = (dsn or "").replace("postgresql+psycopg://", "postgresql://", 1)
+        self._conn = conn
+        self._ensure_schema()
+
+    def _get_conn(self) -> Any:
+        if self._conn is None:
+            import psycopg
+            self._conn = psycopg.connect(self._dsn, autocommit=True)
+        return self._conn
+
+    def _ensure_schema(self) -> None:
+        conn = self._get_conn()
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS lg_checkpoints (
+                    thread_id TEXT NOT NULL,
+                    checkpoint_ns TEXT NOT NULL DEFAULT '',
+                    checkpoint_id TEXT NOT NULL,
+                    parent_checkpoint_id TEXT NULL,
+                    type TEXT NOT NULL,
+                    checkpoint_b64 TEXT NOT NULL,
+                    metadata_json TEXT NOT NULL,
+                    PRIMARY KEY (thread_id, checkpoint_ns, checkpoint_id)
+                )
+                """
+            )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS lg_writes (
+                    thread_id TEXT NOT NULL,
+                    checkpoint_ns TEXT NOT NULL DEFAULT '',
+                    checkpoint_id TEXT NOT NULL,
+                    task_id TEXT NOT NULL,
+                    idx INTEGER NOT NULL,
+                    channel TEXT NOT NULL,
+                    type TEXT NOT NULL,
+                    value_b64 TEXT NOT NULL,
+                    PRIMARY KEY (thread_id, checkpoint_ns, checkpoint_id, task_id, idx)
+                )
+                """
+            )
+
+    def get_tuple(self, config_: RunnableConfig) -> CheckpointTuple | None:
+        tid = str(config_["configurable"]["thread_id"])
+        ns = config_["configurable"].get("checkpoint_ns", "")
+        cid = get_checkpoint_id(config_)
+        conn = self._get_conn()
+        with conn.cursor() as cur:
+            if cid:
+                cur.execute(
+                    "SELECT thread_id, checkpoint_id, parent_checkpoint_id, type, checkpoint_b64, metadata_json "
+                    "FROM lg_checkpoints WHERE thread_id = %s AND checkpoint_ns = %s AND checkpoint_id = %s",
+                    (tid, ns, cid),
+                )
+            else:
+                cur.execute(
+                    "SELECT thread_id, checkpoint_id, parent_checkpoint_id, type, checkpoint_b64, metadata_json "
+                    "FROM lg_checkpoints WHERE thread_id = %s AND checkpoint_ns = %s ORDER BY checkpoint_id DESC LIMIT 1",
+                    (tid, ns),
+                )
+            row = cur.fetchone()
+            if not row:
+                return None
+            r_tid, r_cid, p_cid, typ, b64, meta_json = row
+            out_cfg: RunnableConfig = {
+                "configurable": {"thread_id": r_tid, "checkpoint_ns": ns, "checkpoint_id": r_cid}
+            }
+            cur.execute(
+                "SELECT task_id, channel, type, value_b64 FROM lg_writes "
+                "WHERE thread_id = %s AND checkpoint_ns = %s AND checkpoint_id = %s ORDER BY idx",
+                (r_tid, ns, r_cid),
+            )
+            writes = [
+                (task_id, ch, self.serde.loads_typed((wt, base64.b64decode(vb64.encode("ascii")))))
+                for task_id, ch, wt, vb64 in cur.fetchall()
+            ]
+        return CheckpointTuple(
+            config=out_cfg,
+            checkpoint=self.serde.loads_typed((typ, base64.b64decode(b64.encode("ascii")))),
+            metadata=json.loads(meta_json) if meta_json else {},
+            parent_config=(
+                {"configurable": {"thread_id": r_tid, "checkpoint_ns": ns, "checkpoint_id": p_cid}}
+                if p_cid
+                else None
+            ),
+            pending_writes=writes,
+        )
+
+    def put(
+        self,
+        config_: RunnableConfig,
+        checkpoint: Checkpoint,
+        metadata: CheckpointMetadata,
+        new_versions: ChannelVersions,
+    ) -> RunnableConfig:
+        tid = str(config_["configurable"]["thread_id"])
+        ns = config_["configurable"].get("checkpoint_ns", "")
+        typ, raw = self.serde.dumps_typed(checkpoint)
+        b64 = base64.b64encode(raw).decode("ascii")
+        meta = json.dumps(get_checkpoint_metadata(config_, metadata), ensure_ascii=False)
+        parent_id = config_["configurable"].get("checkpoint_id")
+        conn = self._get_conn()
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO lg_checkpoints
+                    (thread_id, checkpoint_ns, checkpoint_id, parent_checkpoint_id, type, checkpoint_b64, metadata_json)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (thread_id, checkpoint_ns, checkpoint_id) DO UPDATE SET
+                    parent_checkpoint_id = EXCLUDED.parent_checkpoint_id,
+                    type = EXCLUDED.type,
+                    checkpoint_b64 = EXCLUDED.checkpoint_b64,
+                    metadata_json = EXCLUDED.metadata_json
+                """,
+                (tid, ns, checkpoint["id"], parent_id, typ, b64, meta),
+            )
+        return {"configurable": {"thread_id": tid, "checkpoint_ns": ns, "checkpoint_id": checkpoint["id"]}}
+
+    def put_writes(
+        self,
+        config_: RunnableConfig,
+        writes: Sequence[tuple[str, Any]],
+        task_id: str,
+        task_path: str = "",
+    ) -> None:
+        tid = str(config_["configurable"]["thread_id"])
+        ns = config_["configurable"].get("checkpoint_ns", "")
+        cid = str(config_["configurable"]["checkpoint_id"])
+        conn = self._get_conn()
+        with conn.cursor() as cur:
+            for idx, (ch, val) in enumerate(writes):
+                typ, raw = self.serde.dumps_typed(val)
+                b64 = base64.b64encode(raw).decode("ascii")
+                cur.execute(
+                    """
+                    INSERT INTO lg_writes
+                        (thread_id, checkpoint_ns, checkpoint_id, task_id, idx, channel, type, value_b64)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (thread_id, checkpoint_ns, checkpoint_id, task_id, idx) DO UPDATE SET
+                        channel = EXCLUDED.channel,
+                        type = EXCLUDED.type,
+                        value_b64 = EXCLUDED.value_b64
+                    """,
+                    (tid, ns, cid, task_id, idx, ch, typ, b64),
+                )
+
+    def list(
+        self,
+        config_: RunnableConfig | None,
+        *,
+        filter: dict[str, Any] | None = None,
+        before: RunnableConfig | None = None,
+        limit: int | None = None,
+    ) -> Iterator[CheckpointTuple]:
+        if not config_:
+            return
+        tid = str(config_["configurable"]["thread_id"])
+        ns = config_["configurable"].get("checkpoint_ns", "")
+        conn = self._get_conn()
+        sql = (
+            "SELECT checkpoint_id FROM lg_checkpoints WHERE thread_id = %s AND checkpoint_ns = %s "
+            "ORDER BY checkpoint_id DESC"
+        )
+        params: list[Any] = [tid, ns]
+        if limit:
+            sql += " LIMIT %s"
+            params.append(limit)
+        with conn.cursor() as cur:
+            cur.execute(sql, tuple(params))
+            cids = [r[0] for r in cur.fetchall()]
+        for cid in cids:
+            tup = self.get_tuple({"configurable": {"thread_id": tid, "checkpoint_ns": ns, "checkpoint_id": cid}})
+            if tup is not None:
+                yield tup
+
+    async def aget_tuple(self, config_: RunnableConfig) -> CheckpointTuple | None:
+        return await asyncio.to_thread(self.get_tuple, config_)
+
+    async def aput(
+        self,
+        config_: RunnableConfig,
+        checkpoint: Checkpoint,
+        metadata: CheckpointMetadata,
+        new_versions: ChannelVersions,
+    ) -> RunnableConfig:
+        return await asyncio.to_thread(self.put, config_, checkpoint, metadata, new_versions)
+
+    async def aput_writes(
+        self,
+        config_: RunnableConfig,
+        writes: Sequence[tuple[str, Any]],
+        task_id: str,
+        task_path: str = "",
+    ) -> None:
+        await asyncio.to_thread(self.put_writes, config_, writes, task_id, task_path)
+
+    async def alist(
+        self,
+        config_: RunnableConfig | None,
+        *,
+        filter: dict[str, Any] | None = None,
+        before: RunnableConfig | None = None,
+        limit: int | None = None,
+    ) -> Any:
+        for item in self.list(config_, filter=filter, before=before, limit=limit):
+            yield item
+
+
 def make_checkpointer() -> Any:
-    """MemorySaver locally/tests; PostgresSaver when DATABASE_URL is PostgreSQL and langgraph-checkpoint-postgres exists."""
+    """PostgresSaver / PostgresJsonSaver when DATABASE_URL is PostgreSQL, SqliteSaver locally, MemorySaver in tests."""
     url = config.get("DATABASE_URL_ORCHESTRATOR") or config.get("DATABASE_URL") or ""
     if url.startswith("postgresql") and config.env_name() != "test":
         try:
-            import psycopg  # type: ignore[import-not-found]
+            import psycopg
             from langgraph.checkpoint.postgres import PostgresSaver  # type: ignore[import-not-found]
             conn = psycopg.connect(url.replace("postgresql+psycopg://", "postgresql://", 1), autocommit=True)
             saver = PostgresSaver(conn)
+            saver.setup()
+            return saver
+        except ImportError:
+            return PostgresJsonSaver(url)
+        except Exception:  # noqa: BLE001
+            pass
+    if config.env_name() != "test":
+        try:
+            import sqlite3
+
+            from langgraph.checkpoint.sqlite import SqliteSaver
+            ckpt_path = config.work_dir("checkpoints.db")
+            conn = sqlite3.connect(str(ckpt_path), check_same_thread=False)
+            saver = SqliteSaver(conn)
             saver.setup()
             return saver
         except Exception:  # noqa: BLE001

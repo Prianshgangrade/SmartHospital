@@ -8,7 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from common import config
+from common import config, metrics
 from common import logging as shlog
 from common.telemetry import start_span
 from guardrails import NO_KB_ANSWER, block, norm, screen_injection
@@ -69,7 +69,7 @@ def retrieve(query: str, k: int | None = None, filters: dict[str, Any] | None = 
              store: VectorStore | None = None, embedder: Any = None, min_score: float | None = None) -> RagResult:
     """filters: {"doc_types": [...], "source_ids": [...]}. When `agent` is given its doc_types are enforced
     (violation -> GuardrailBlocked rule tool_not_allowed) and used as default filter."""
-    from agents.base.llm import get_embedder
+    from agents.base.llm import FakeEmbeddings, get_embedder
     k = k or config.get_int("RAG_TOP_K", 4)
     filters = dict(filters or {})
     if agent:
@@ -81,7 +81,12 @@ def retrieve(query: str, k: int | None = None, filters: dict[str, Any] | None = 
             block("tool_not_allowed", "tool", agent).raise_if_blocked()
         filters["doc_types"] = want
     store = store or default_store()
-    embedder = embedder or get_embedder()
+    if hasattr(store, "count") and store.count() == 0:
+        metrics.record_rag_query(agent or "system", empty=True, latency_ms=0.0)
+        return RagResult(hits=[], k=k, empty=True, query_hash="", latency_ms=0)
+    if embedder is None:
+        store_dim = store.vector_dim() if hasattr(store, "vector_dim") else None
+        embedder = FakeEmbeddings(256) if store_dim == 256 else get_embedder()
     qh = hashlib.sha256(norm(query).encode()).hexdigest()[:12]
     thr = config.get_float("RAG_MIN_SCORE", 0.25) if min_score is None else min_score
     t0 = time.perf_counter()
@@ -93,6 +98,7 @@ def retrieve(query: str, k: int | None = None, filters: dict[str, Any] | None = 
         ms = int((time.perf_counter() - t0) * 1000)
         span.set_attribute("hits", len(hits))
         span.set_attribute("latency_ms", ms)
+    metrics.record_rag_query(agent or "system", empty=not hits, latency_ms=float(ms))
     if not hits:
         log.info("rag.empty", agent=agent or "system", status="empty")
     return RagResult(hits=hits, k=k, empty=not hits, query_hash=qh, latency_ms=ms)

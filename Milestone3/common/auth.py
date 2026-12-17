@@ -309,4 +309,4 @@ def gateway_key_expected() -> str | None:
     return None
 
 
-GATEWAY_EXEMPT = ("/health", "/ready", "/.well-known/")
+GATEWAY_EXEMPT = ("/health", "/ready", "/metrics", "/.well-known/")

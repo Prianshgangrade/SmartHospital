@@ -34,16 +34,46 @@ def llm_mode() -> str:
     return str(config.get("LLM_MODE", "real")).lower()
 
 
+def _aoai_kwargs(*, sync: bool = False) -> tuple[bool, dict[str, Any]]:
+    endpoint = (config.get("AOAI_ENDPOINT") or "").strip()
+    api_key = config.get("AOAI_API_KEY")
+    api_ver = (config.get("AOAI_API_VERSION") or "").strip()
+    timeout = config.get_float("LLM_TIMEOUT_SEC", 30)
+    kw: dict[str, Any] = {"timeout": timeout, "max_retries": 0}
+    if api_key:
+        kw["api_key"] = api_key
+    elif endpoint:
+        try:
+            from azure.identity import DefaultAzureCredential, get_bearer_token_provider
+            provider = get_bearer_token_provider(
+                DefaultAzureCredential(), "https://cognitiveservices.azure.com/.default"
+            )
+            if not endpoint.rstrip("/").endswith("/openai/v1") and api_ver:
+                kw["azure_ad_token_provider"] = provider
+            else:
+                kw["api_key"] = provider
+        except ImportError:
+            pass
+    if endpoint and not endpoint.rstrip("/").endswith("/openai/v1") and api_ver:
+        kw["azure_endpoint"] = endpoint.rstrip("/")
+        kw["api_version"] = api_ver
+        return True, kw
+    kw["base_url"] = endpoint or None
+    return False, kw
+
+
 def _client():
     import openai
-    return openai.AsyncOpenAI(base_url=config.get("AOAI_ENDPOINT"), api_key=config.get("AOAI_API_KEY"),
-                              timeout=config.get_float("LLM_TIMEOUT_SEC", 30), max_retries=0)
+    is_azure, kw = _aoai_kwargs(sync=False)
+    cls = openai.AsyncAzureOpenAI if is_azure else openai.AsyncOpenAI
+    return cls(**kw)
 
 
 def _sync_client():
     import openai
-    return openai.OpenAI(base_url=config.get("AOAI_ENDPOINT"), api_key=config.get("AOAI_API_KEY"),
-                         timeout=config.get_float("LLM_TIMEOUT_SEC", 30), max_retries=0)
+    is_azure, kw = _aoai_kwargs(sync=True)
+    cls = openai.AzureOpenAI if is_azure else openai.OpenAI
+    return cls(**kw)
 
 
 def _classify(e: Exception) -> str:
@@ -245,5 +275,34 @@ class FakeEmbeddings:
         return self.embed(texts, agent)
 
 
+class ResilientEmbedder:
+    """Use Azure OpenAI embeddings when available, falling back to local hashed vectors for chat-only setups."""
+
+    def __init__(self, primary: Embedder, fallback: FakeEmbeddings | None = None):
+        self.primary = primary
+        self.fallback = fallback or FakeEmbeddings(256)
+        self._use_fallback = False
+
+    def embed(self, texts: list[str], agent: str = "system") -> list[list[float]]:
+        if self._use_fallback:
+            return self.fallback.embed(texts, agent)
+        try:
+            return self.primary.embed(texts, agent)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("rag.embed_fallback", status=type(exc).__name__)
+            self._use_fallback = True
+            return self.fallback.embed(texts, agent)
+
+    async def aembed(self, texts: list[str], agent: str = "system") -> list[list[float]]:
+        return await asyncio.to_thread(self.embed, texts, agent)
+
+
 def get_embedder() -> Any:
-    return FakeEmbeddings() if llm_mode() == "fake" else Embedder(dimensions=config.get_int("EMBED_DIMENSIONS", 1536))
+    embed_mode = (config.get("EMBED_MODE") or "").strip().lower()
+    deployment = (config.get("EMBED_DEPLOYMENT") or "").strip()
+    if llm_mode() == "fake" or embed_mode == "fake" or not deployment:
+        return FakeEmbeddings()
+    return ResilientEmbedder(
+        Embedder(deployment=deployment, dimensions=config.get_int("EMBED_DIMENSIONS", 1536)),
+        FakeEmbeddings(256),
+    )

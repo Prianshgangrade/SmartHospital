@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Initialize tables across all 10 service DBs + orchestrator DB and run checkpointer setup (D26).
+# Run Alembic migrations for all 10 services + orchestrator, checkpointer setup, and optional synthetic seed.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -8,10 +8,12 @@ ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 source "$ROOT_DIR/infra/lib.sh"
 
 AZURE_JOB=0
+SEED_DATA="${AUTO_SEED:-false}"
 for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY=1 ;;
     --azure) AZURE_JOB=1 ;;
+    --seed) SEED_DATA="true" ;;
   esac
 done
 
@@ -30,34 +32,39 @@ PY="${PYTHON_BIN:-$ROOT_DIR/.venv/Scripts/python.exe}"
 [ -x "$PY" ] || PY="$(command -v python3 || command -v python)"
 
 if [ -n "$DRY" ]; then
-  say "+ create schema metadata for 10 services and orchestrator"
+  say "+ run alembic upgrade head for 10 services and orchestrator"
   say "+ python -m agents.orchestrator.checkpoint_setup"
+  [ "$SEED_DATA" = "true" ] && say "+ python scripts/seed_all.py"
   exit 0
 fi
 
-"$PY" - <<'PYEOF'
-from common.db import create_all, make_engine
-from agents.orchestrator import checkpoint_setup
-import importlib
+INI_FILES=(
+  "services/identity/alembic.ini"
+  "services/patient/alembic.ini"
+  "services/doctor_staff/alembic.ini"
+  "services/appointment/alembic.ini"
+  "services/emr/alembic.ini"
+  "services/lab/alembic.ini"
+  "services/pharmacy/alembic.ini"
+  "services/billing/alembic.ini"
+  "services/bed_ward/alembic.ini"
+  "services/notification/alembic.ini"
+  "agents/orchestrator/alembic.ini"
+)
 
-MODULES = [
-    ("identity-service", "services.identity.app.models"),
-    ("patient-service", "services.patient.app.models"),
-    ("doctor-staff-service", "services.doctor_staff.app.models"),
-    ("appointment-service", "services.appointment.app.models"),
-    ("emr-service", "services.emr.app.models"),
-    ("lab-service", "services.lab.app.models"),
-    ("pharmacy-service", "services.pharmacy.app.models"),
-    ("billing-service", "services.billing.app.models"),
-    ("bed-ward-service", "services.bed_ward.app.models"),
-    ("notification-service", "services.notification.app.models"),
-    ("orchestrator", "agents.orchestrator.models"),
-    ("orchestrator", "agents.orchestrator.memory"),
-]
-for svc, mod in MODULES:
-    importlib.import_module(mod)
-    eng = make_engine(svc)
-    create_all(eng)
-checkpoint_setup.setup()
-print("Migrations and checkpointer setup complete.")
-PYEOF
+cd "$ROOT_DIR"
+for ini in "${INI_FILES[@]}"; do
+  echo "[migrate] alembic -c $ini upgrade head"
+  "$PY" -m alembic -c "$ini" upgrade head
+done
+
+"$PY" -m agents.orchestrator.checkpoint_setup
+
+if [ "$SEED_DATA" = "true" ]; then
+  echo "[migrate] running synthetic seed scripts/seed_all.py"
+  "$PY" scripts/seed_all.py
+  echo "[migrate] ingesting local knowledge base rag.ingest"
+  "$PY" -m rag.ingest --recreate
+fi
+
+echo "Migrations and checkpointer setup complete."

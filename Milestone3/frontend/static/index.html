@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CityCare Smart Hospital Portal</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="pulse"></span>
+      <div>
+        <h1>CityCare Smart Hospital</h1>
+        <p class="subtitle">Multi-Service Clinical &amp; AI Orchestrator Portal</p>
+      </div>
+    </div>
+    <div class="auth-bar" id="authBar">
+      <form id="loginForm" class="login-form">
+        <input id="usernameInput" type="text" placeholder="username (e.g. patient01)" required />
+        <input id="passwordInput" type="password" placeholder="SEED_PASSWORD" required />
+        <button type="submit" class="btn primary">Sign In</button>
+      </form>
+      <div id="sessionInfo" class="session-info hidden">
+        <span id="userBadge" class="badge"></span>
+        <button id="logoutBtn" type="button" class="btn secondary">Sign Out</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="persona-strip">
+    <span>Quick username:</span>
+    <button type="button" class="chip" data-user="patient01">patient01</button>
+    <button type="button" class="chip" data-user="receptionist1">receptionist1</button>
+    <button type="button" class="chip" data-user="doctor1">doctor1</button>
+    <button type="button" class="chip" data-user="nurse1">nurse1</button>
+    <button type="button" class="chip" data-user="labtech1">labtech1</button>
+    <button type="button" class="chip" data-user="pharmacist1">pharmacist1</button>
+    <button type="button" class="chip" data-user="billing1">billing1</button>
+    <button type="button" class="chip" data-user="admin1">admin1</button>
+    <button type="button" class="chip" data-user="sre1">sre1</button>
+  </div>
+
+  <nav class="tabs">
+    <button type="button" class="tab active" data-tab="chat">AI Assistant</button>
+    <button type="button" class="tab" data-tab="schedule">Appointments &amp; Patients</button>
+    <button type="button" class="tab" data-tab="approvals">Approvals</button>
+    <button type="button" class="tab" data-tab="clinical">Clinical, Pharmacy &amp; Ops</button>
+    <button type="button" class="tab" data-tab="health">Platform Health</button>
+  </nav>
+
+  <main class="container">
+    <div id="alertBanner" class="alert hidden"></div>
+
+    <section id="tab-chat" class="panel active">
+      <div class="panel-head">
+        <h2>Orchestrator AI Chat</h2>
+        <div>
+          <span id="convBadge" class="meta">New conversation</span>
+          <button type="button" id="resetChatBtn" class="btn secondary small">New Thread</button>
+        </div>
+      </div>
+      <div class="quick-prompts">
+        <button type="button" class="chip prompt-chip">Show hospital visiting hours</button>
+        <button type="button" class="chip prompt-chip">I need a dermatology slot tomorrow morning</button>
+        <button type="button" class="chip prompt-chip">Severe crushing chest pain and shortness of breath</button>
+        <button type="button" class="chip prompt-chip">Generate today's operations brief</button>
+      </div>
+      <div id="chatLog" class="chat-log"></div>
+      <form id="chatForm" class="chat-form">
+        <input id="chatMessage" type="text" placeholder="Ask the Smart Hospital AI assistant..." required />
+        <input id="chatContextId" type="text" placeholder="Optional patient/invoice/rx ID" />
+        <button type="submit" class="btn primary">Send</button>
+      </form>
+    </section>
+
+    <section id="tab-schedule" class="panel">
+      <div class="grid-two">
+        <div class="card">
+          <h3>Doctors &amp; Available Slots</h3>
+          <div class="row">
+            <button type="button" id="loadCatalogBtn" class="btn secondary">Load Departments &amp; Doctors</button>
+          </div>
+          <form id="slotSearchForm" class="stack-form">
+            <input id="slotDeptId" type="text" placeholder="Department ID (e.g. DEP-0002)" value="DEP-0002" />
+            <input id="slotDate" type="date" required />
+            <button type="submit" class="btn primary">Search Free Slots</button>
+          </form>
+          <div id="slotResults" class="output-box"></div>
+        </div>
+        <div class="card">
+          <h3>Book Appointment &amp; Search Patients</h3>
+          <form id="bookForm" class="stack-form">
+            <input id="bookPatientId" type="text" placeholder="Patient ID (e.g. P-1001)" value="P-1001" required />
+            <input id="bookSlotId" type="text" placeholder="Slot ID" required />
+            <input id="bookReason" type="text" placeholder="Visit reason" value="Routine consultation" />
+            <button type="submit" class="btn primary">Book Appointment</button>
+          </form>
+          <form id="patientSearchForm" class="inline-form">
+            <input id="patientQuery" type="text" placeholder="Search patient name (min 2 chars)" />
+            <button type="submit" class="btn secondary">Search Patients</button>
+          </form>
+          <button type="button" id="loadApptsBtn" class="btn secondary">List Appointments</button>
+          <div id="scheduleResults" class="output-box"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-approvals" class="panel">
+      <div class="panel-head">
+        <h2>Human-in-the-Loop Approvals Queue</h2>
+        <button type="button" id="loadApprovalsBtn" class="btn primary">Refresh Pending Tasks</button>
+      </div>
+      <div id="approvalsList" class="output-box"></div>
+    </section>
+
+    <section id="tab-clinical" class="panel">
+      <div class="panel-head">
+        <h2>Clinical, Pharmacy, Billing &amp; Bed Operations</h2>
+      </div>
+      <div class="action-row">
+        <button type="button" class="btn secondary ops-btn" data-url="/api/lab/v1/lab/orders">Lab Orders</button>
+        <button type="button" class="btn secondary ops-btn" data-url="/api/pharmacy/v1/pharmacy/queue">Pharmacy Queue</button>
+        <button type="button" class="btn secondary ops-btn" data-url="/api/billing/v1/invoices">Billing Invoices</button>
+        <button type="button" class="btn secondary ops-btn" data-url="/api/bed-ward/v1/beds/occupancy">Bed Occupancy</button>
+        <button type="button" id="triggerBriefBtn" class="btn primary">Run Operations Brief</button>
+      </div>
+      <div id="clinicalOutput" class="output-box"></div>
+    </section>
+
+    <section id="tab-health" class="panel">
+      <div class="panel-head">
+        <h2>Microservices &amp; Orchestrator Health</h2>
+        <button type="button" id="checkHealthBtn" class="btn primary">Check All Services</button>
+      </div>
+      <div id="healthGrid" class="health-grid"></div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

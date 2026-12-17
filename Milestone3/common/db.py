@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextlib
 import re
+import time
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -14,7 +15,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from common import config
+from common import config, metrics
 
 
 class Base(DeclarativeBase):
@@ -45,8 +46,30 @@ def database_url(service_name: str) -> str:
     return f"sqlite:///{path.as_posix()}"
 
 
+def _attach_db_metrics(eng: Engine, svc_name: str) -> Engine:
+    @event.listens_for(eng, "before_cursor_execute")
+    def _before(conn, cursor, statement, parameters, context, executemany):  # pragma: no cover - hook
+        conn.info.setdefault("_sh_qstart", []).append(time.perf_counter())
+
+    @event.listens_for(eng, "after_cursor_execute")
+    def _after(conn, cursor, statement, parameters, context, executemany):  # pragma: no cover - hook
+        stack = conn.info.get("_sh_qstart")
+        if stack:
+            metrics.record_db_query((time.perf_counter() - stack.pop()) * 1000.0, service=svc_name, ok=True)
+
+    @event.listens_for(eng, "handle_error")
+    def _err(ctx):  # pragma: no cover - hook
+        conn = getattr(ctx, "connection", None)
+        stack = conn.info.get("_sh_qstart") if conn is not None else None
+        dur = (time.perf_counter() - stack.pop()) * 1000.0 if stack else 0.0
+        metrics.record_db_query(dur, service=svc_name, ok=False)
+
+    return eng
+
+
 def make_engine(service_name: str | None = None, url: str | None = None) -> Engine:
-    url = url or database_url(service_name or config.service_name())
+    svc = service_name or config.service_name()
+    url = url or database_url(svc)
     if url.startswith("sqlite"):
         kw: dict[str, Any] = {"connect_args": {"check_same_thread": False, "timeout": 30}}
         if url in ("sqlite://", "sqlite:///:memory:", "sqlite+pysqlite://"):
@@ -62,8 +85,8 @@ def make_engine(service_name: str | None = None, url: str | None = None) -> Engi
                 pass
             cur.execute("PRAGMA foreign_keys=ON")
             cur.close()
-        return eng
-    return create_engine(url, pool_pre_ping=True)
+        return _attach_db_metrics(eng, svc)
+    return _attach_db_metrics(create_engine(url, pool_pre_ping=True), svc)
 
 
 def make_session_factory(engine: Engine) -> sessionmaker:

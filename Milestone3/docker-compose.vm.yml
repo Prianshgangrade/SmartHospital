@@ -1,12 +1,56 @@
 # VM deployment stack pulling images published to Docker Hub (${DOCKERHUB_USERNAME}/smarthospital-<component>:${IMAGE_TAG:-latest}).
 services:
+  postgres:
+    image: postgres:16.6-alpine
+    environment:
+      POSTGRES_USER: ${PG_ADMIN_USER:-postgres}
+      POSTGRES_PASSWORD: ${PG_ADMIN_PASSWORD:-localdevpg}
+      POSTGRES_DB: postgres
+      PG_APP_PASSWORD: ${PG_APP_PASSWORD:-localdevpg}
+    volumes:
+      - sh_pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init-dbs.sh:/docker-entrypoint-initdb.d/01-init-dbs.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_ADMIN_USER:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    restart: unless-stopped
+
   migrate:
     image: ${DOCKERHUB_USERNAME}/smarthospital-migrate:${IMAGE_TAG:-latest}
+    depends_on:
+      postgres:
+        condition: service_healthy
     environment:
       ENV_NAME: ${ENV_NAME:-local}
       WORK_DIR: /app/.work
+      AUTO_SEED: ${AUTO_SEED:-true}
       BUS_BACKEND: ${BUS_BACKEND:-local}
       EVENT_BUS: ${EVENT_BUS:-local}
+      SERVICEBUS_NAMESPACE: ${SERVICEBUS_NAMESPACE:-}
+      SERVICEBUS_CONNECTION_STRING: ${SERVICEBUS_CONNECTION_STRING:-}
+      LLM_MODE: ${LLM_MODE:-fake}
+      AOAI_ENDPOINT: ${AOAI_ENDPOINT:-}
+      AOAI_API_KEY: ${AOAI_API_KEY:-}
+      AOAI_API_VERSION: ${AOAI_API_VERSION:-2024-10-21}
+      CHAT_DEPLOYMENT: ${CHAT_DEPLOYMENT:-gpt-6-luna}
+      EMBED_DEPLOYMENT: ${EMBED_DEPLOYMENT:-text-embedding-3-small}
+      EMBED_DIMENSIONS: ${EMBED_DIMENSIONS:-1536}
+      SEARCH_ENDPOINT: ${SEARCH_ENDPOINT:-}
+      SEARCH_INDEX: ${SEARCH_INDEX:-hospital-kb}
+      RAG_TOP_K: ${RAG_TOP_K:-4}
+      DATABASE_URL_IDENTITY: ${DATABASE_URL_IDENTITY:-postgresql+psycopg://${PG_ADMIN_USER:-postgres}:${PG_ADMIN_PASSWORD:-localdevpg}@postgres:5432/identity}
+      DATABASE_URL_PATIENT: ${DATABASE_URL_PATIENT:-postgresql+psycopg://${PG_ADMIN_USER:-postgres}:${PG_ADMIN_PASSWORD:-localdevpg}@postgres:5432/patient}
+      DATABASE_URL_DOCTOR_STAFF: ${DATABASE_URL_DOCTOR_STAFF:-postgresql+psycopg://${PG_ADMIN_USER:-postgres}:${PG_ADMIN_PASSWORD:-localdevpg}@postgres:5432/doctor_staff}
+      DATABASE_URL_APPOINTMENT: ${DATABASE_URL_APPOINTMENT:-postgresql+psycopg://${PG_ADMIN_USER:-postgres}:${PG_ADMIN_PASSWORD:-localdevpg}@postgres:5432/appointment}
+      DATABASE_URL_EMR: ${DATABASE_URL_EMR:-postgresql+psycopg://${PG_ADMIN_USER:-postgres}:${PG_ADMIN_PASSWORD:-localdevpg}@postgres:5432/emr}
+      DATABASE_URL_LAB: ${DATABASE_URL_LAB:-postgresql+psycopg://${PG_ADMIN_USER:-postgres}:${PG_ADMIN_PASSWORD:-localdevpg}@postgres:5432/lab}
+      DATABASE_URL_PHARMACY: ${DATABASE_URL_PHARMACY:-postgresql+psycopg://${PG_ADMIN_USER:-postgres}:${PG_ADMIN_PASSWORD:-localdevpg}@postgres:5432/pharmacy}
+      DATABASE_URL_BILLING: ${DATABASE_URL_BILLING:-postgresql+psycopg://${PG_ADMIN_USER:-postgres}:${PG_ADMIN_PASSWORD:-localdevpg}@postgres:5432/billing}
+      DATABASE_URL_BED_WARD: ${DATABASE_URL_BED_WARD:-postgresql+psycopg://${PG_ADMIN_USER:-postgres}:${PG_ADMIN_PASSWORD:-localdevpg}@postgres:5432/bed_ward}
+      DATABASE_URL_NOTIFICATION: ${DATABASE_URL_NOTIFICATION:-postgresql+psycopg://${PG_ADMIN_USER:-postgres}:${PG_ADMIN_PASSWORD:-localdevpg}@postgres:5432/notification}
+      DATABASE_URL_ORCHESTRATOR: ${DATABASE_URL_ORCHESTRATOR:-postgresql+psycopg://${PG_ADMIN_USER:-postgres}:${PG_ADMIN_PASSWORD:-localdevpg}@postgres:5432/orchestrator}
     volumes:
       - sh_work:/app/.work
     restart: "no"
@@ -21,9 +65,12 @@ services:
       PORT: 8000
       WORK_DIR: /app/.work
       ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      DATABASE_URL: ${DATABASE_URL_IDENTITY:-postgresql+psycopg://${PG_ADMIN_USER:-postgres}:${PG_ADMIN_PASSWORD:-localdevpg}@postgres:5432/identity}
       BUS_BACKEND: ${BUS_BACKEND:-local}
       EVENT_BUS: ${EVENT_BUS:-local}
-      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      SERVICEBUS_NAMESPACE: ${SERVICEBUS_NAMESPACE:-}
+      SERVICEBUS_CONNECTION_STRING: ${SERVICEBUS_CONNECTION_STRING:-}
       IDENTITY_URL: http://identity-service:8000
       PATIENT_URL: http://patient-service:8000
       DOCTOR_STAFF_URL: http://doctor-staff-service:8000
@@ -66,9 +113,12 @@ services:
       PORT: 8000
       WORK_DIR: /app/.work
       ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      DATABASE_URL: ${DATABASE_URL_PATIENT:-postgresql+psycopg://${PG_ADMIN_USER:-postgres}:${PG_ADMIN_PASSWORD:-localdevpg}@postgres:5432/patient}
       BUS_BACKEND: ${BUS_BACKEND:-local}
       EVENT_BUS: ${EVENT_BUS:-local}
-      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      SERVICEBUS_NAMESPACE: ${SERVICEBUS_NAMESPACE:-}
+      SERVICEBUS_CONNECTION_STRING: ${SERVICEBUS_CONNECTION_STRING:-}
       IDENTITY_URL: http://identity-service:8000
       PATIENT_URL: http://patient-service:8000
       DOCTOR_STAFF_URL: http://doctor-staff-service:8000
@@ -111,9 +161,12 @@ services:
       PORT: 8000
       WORK_DIR: /app/.work
       ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      DATABASE_URL: ${DATABASE_URL_DOCTOR_STAFF:-postgresql+psycopg://${PG_ADMIN_USER:-postgres}:${PG_ADMIN_PASSWORD:-localdevpg}@postgres:5432/doctor_staff}
       BUS_BACKEND: ${BUS_BACKEND:-local}
       EVENT_BUS: ${EVENT_BUS:-local}
-      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      SERVICEBUS_NAMESPACE: ${SERVICEBUS_NAMESPACE:-}
+      SERVICEBUS_CONNECTION_STRING: ${SERVICEBUS_CONNECTION_STRING:-}
       IDENTITY_URL: http://identity-service:8000
       PATIENT_URL: http://patient-service:8000
       DOCTOR_STAFF_URL: http://doctor-staff-service:8000
@@ -156,9 +209,12 @@ services:
       PORT: 8000
       WORK_DIR: /app/.work
       ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      DATABASE_URL: ${DATABASE_URL_APPOINTMENT:-postgresql+psycopg://${PG_ADMIN_USER:-postgres}:${PG_ADMIN_PASSWORD:-localdevpg}@postgres:5432/appointment}
       BUS_BACKEND: ${BUS_BACKEND:-local}
       EVENT_BUS: ${EVENT_BUS:-local}
-      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      SERVICEBUS_NAMESPACE: ${SERVICEBUS_NAMESPACE:-}
+      SERVICEBUS_CONNECTION_STRING: ${SERVICEBUS_CONNECTION_STRING:-}
       IDENTITY_URL: http://identity-service:8000
       PATIENT_URL: http://patient-service:8000
       DOCTOR_STAFF_URL: http://doctor-staff-service:8000
@@ -201,9 +257,12 @@ services:
       PORT: 8000
       WORK_DIR: /app/.work
       ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      DATABASE_URL: ${DATABASE_URL_EMR:-postgresql+psycopg://${PG_ADMIN_USER:-postgres}:${PG_ADMIN_PASSWORD:-localdevpg}@postgres:5432/emr}
       BUS_BACKEND: ${BUS_BACKEND:-local}
       EVENT_BUS: ${EVENT_BUS:-local}
-      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      SERVICEBUS_NAMESPACE: ${SERVICEBUS_NAMESPACE:-}
+      SERVICEBUS_CONNECTION_STRING: ${SERVICEBUS_CONNECTION_STRING:-}
       IDENTITY_URL: http://identity-service:8000
       PATIENT_URL: http://patient-service:8000
       DOCTOR_STAFF_URL: http://doctor-staff-service:8000
@@ -246,9 +305,12 @@ services:
       PORT: 8000
       WORK_DIR: /app/.work
       ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      DATABASE_URL: ${DATABASE_URL_LAB:-postgresql+psycopg://${PG_ADMIN_USER:-postgres}:${PG_ADMIN_PASSWORD:-localdevpg}@postgres:5432/lab}
       BUS_BACKEND: ${BUS_BACKEND:-local}
       EVENT_BUS: ${EVENT_BUS:-local}
-      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      SERVICEBUS_NAMESPACE: ${SERVICEBUS_NAMESPACE:-}
+      SERVICEBUS_CONNECTION_STRING: ${SERVICEBUS_CONNECTION_STRING:-}
       IDENTITY_URL: http://identity-service:8000
       PATIENT_URL: http://patient-service:8000
       DOCTOR_STAFF_URL: http://doctor-staff-service:8000
@@ -291,9 +353,12 @@ services:
       PORT: 8000
       WORK_DIR: /app/.work
       ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      DATABASE_URL: ${DATABASE_URL_PHARMACY:-postgresql+psycopg://${PG_ADMIN_USER:-postgres}:${PG_ADMIN_PASSWORD:-localdevpg}@postgres:5432/pharmacy}
       BUS_BACKEND: ${BUS_BACKEND:-local}
       EVENT_BUS: ${EVENT_BUS:-local}
-      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      SERVICEBUS_NAMESPACE: ${SERVICEBUS_NAMESPACE:-}
+      SERVICEBUS_CONNECTION_STRING: ${SERVICEBUS_CONNECTION_STRING:-}
       IDENTITY_URL: http://identity-service:8000
       PATIENT_URL: http://patient-service:8000
       DOCTOR_STAFF_URL: http://doctor-staff-service:8000
@@ -336,9 +401,15 @@ services:
       PORT: 8000
       WORK_DIR: /app/.work
       ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      DATABASE_URL: ${DATABASE_URL_BILLING:-postgresql+psycopg://${PG_ADMIN_USER:-postgres}:${PG_ADMIN_PASSWORD:-localdevpg}@postgres:5432/billing}
       BUS_BACKEND: ${BUS_BACKEND:-local}
       EVENT_BUS: ${EVENT_BUS:-local}
-      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      SERVICEBUS_NAMESPACE: ${SERVICEBUS_NAMESPACE:-}
+      SERVICEBUS_CONNECTION_STRING: ${SERVICEBUS_CONNECTION_STRING:-}
+      STORAGE_ACCOUNT_URL: ${STORAGE_ACCOUNT_URL:-}
+      STORAGE_CONNECTION_STRING: ${STORAGE_CONNECTION_STRING:-}
+      INVOICE_CONTAINER: ${INVOICE_CONTAINER:-invoices}
       IDENTITY_URL: http://identity-service:8000
       PATIENT_URL: http://patient-service:8000
       DOCTOR_STAFF_URL: http://doctor-staff-service:8000
@@ -381,9 +452,12 @@ services:
       PORT: 8000
       WORK_DIR: /app/.work
       ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      DATABASE_URL: ${DATABASE_URL_BED_WARD:-postgresql+psycopg://${PG_ADMIN_USER:-postgres}:${PG_ADMIN_PASSWORD:-localdevpg}@postgres:5432/bed_ward}
       BUS_BACKEND: ${BUS_BACKEND:-local}
       EVENT_BUS: ${EVENT_BUS:-local}
-      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      SERVICEBUS_NAMESPACE: ${SERVICEBUS_NAMESPACE:-}
+      SERVICEBUS_CONNECTION_STRING: ${SERVICEBUS_CONNECTION_STRING:-}
       IDENTITY_URL: http://identity-service:8000
       PATIENT_URL: http://patient-service:8000
       DOCTOR_STAFF_URL: http://doctor-staff-service:8000
@@ -426,9 +500,12 @@ services:
       PORT: 8000
       WORK_DIR: /app/.work
       ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      DATABASE_URL: ${DATABASE_URL_NOTIFICATION:-postgresql+psycopg://${PG_ADMIN_USER:-postgres}:${PG_ADMIN_PASSWORD:-localdevpg}@postgres:5432/notification}
       BUS_BACKEND: ${BUS_BACKEND:-local}
       EVENT_BUS: ${EVENT_BUS:-local}
-      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      SERVICEBUS_NAMESPACE: ${SERVICEBUS_NAMESPACE:-}
+      SERVICEBUS_CONNECTION_STRING: ${SERVICEBUS_CONNECTION_STRING:-}
       IDENTITY_URL: http://identity-service:8000
       PATIENT_URL: http://patient-service:8000
       DOCTOR_STAFF_URL: http://doctor-staff-service:8000
@@ -760,6 +837,15 @@ services:
       ENV_NAME: ${ENV_NAME:-local}
       ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
       LLM_MODE: ${LLM_MODE:-fake}
+      AOAI_ENDPOINT: ${AOAI_ENDPOINT:-}
+      AOAI_API_KEY: ${AOAI_API_KEY:-}
+      AOAI_API_VERSION: ${AOAI_API_VERSION:-2024-10-21}
+      CHAT_DEPLOYMENT: ${CHAT_DEPLOYMENT:-gpt-6-luna}
+      EMBED_DEPLOYMENT: ${EMBED_DEPLOYMENT:-text-embedding-3-small}
+      EMBED_DIMENSIONS: ${EMBED_DIMENSIONS:-1536}
+      SEARCH_ENDPOINT: ${SEARCH_ENDPOINT:-}
+      SEARCH_INDEX: ${SEARCH_INDEX:-hospital-kb}
+      RAG_TOP_K: ${RAG_TOP_K:-4}
       IDENTITY_URL: http://identity-service:8000
       PATIENT_URL: http://patient-service:8000
       DOCTOR_STAFF_URL: http://doctor-staff-service:8000
@@ -786,6 +872,8 @@ services:
       A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
       A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
       A2A_OPERATIONS_URL: http://operations-agent:8000
+    volumes:
+      - sh_work:/app/.work
     ports:
       - "8301:8000"
     restart: unless-stopped
@@ -802,6 +890,15 @@ services:
       ENV_NAME: ${ENV_NAME:-local}
       ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
       LLM_MODE: ${LLM_MODE:-fake}
+      AOAI_ENDPOINT: ${AOAI_ENDPOINT:-}
+      AOAI_API_KEY: ${AOAI_API_KEY:-}
+      AOAI_API_VERSION: ${AOAI_API_VERSION:-2024-10-21}
+      CHAT_DEPLOYMENT: ${CHAT_DEPLOYMENT:-gpt-6-luna}
+      EMBED_DEPLOYMENT: ${EMBED_DEPLOYMENT:-text-embedding-3-small}
+      EMBED_DIMENSIONS: ${EMBED_DIMENSIONS:-1536}
+      SEARCH_ENDPOINT: ${SEARCH_ENDPOINT:-}
+      SEARCH_INDEX: ${SEARCH_INDEX:-hospital-kb}
+      RAG_TOP_K: ${RAG_TOP_K:-4}
       IDENTITY_URL: http://identity-service:8000
       PATIENT_URL: http://patient-service:8000
       DOCTOR_STAFF_URL: http://doctor-staff-service:8000
@@ -828,6 +925,8 @@ services:
       A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
       A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
       A2A_OPERATIONS_URL: http://operations-agent:8000
+    volumes:
+      - sh_work:/app/.work
     ports:
       - "8302:8000"
     restart: unless-stopped
@@ -844,6 +943,15 @@ services:
       ENV_NAME: ${ENV_NAME:-local}
       ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
       LLM_MODE: ${LLM_MODE:-fake}
+      AOAI_ENDPOINT: ${AOAI_ENDPOINT:-}
+      AOAI_API_KEY: ${AOAI_API_KEY:-}
+      AOAI_API_VERSION: ${AOAI_API_VERSION:-2024-10-21}
+      CHAT_DEPLOYMENT: ${CHAT_DEPLOYMENT:-gpt-6-luna}
+      EMBED_DEPLOYMENT: ${EMBED_DEPLOYMENT:-text-embedding-3-small}
+      EMBED_DIMENSIONS: ${EMBED_DIMENSIONS:-1536}
+      SEARCH_ENDPOINT: ${SEARCH_ENDPOINT:-}
+      SEARCH_INDEX: ${SEARCH_INDEX:-hospital-kb}
+      RAG_TOP_K: ${RAG_TOP_K:-4}
       IDENTITY_URL: http://identity-service:8000
       PATIENT_URL: http://patient-service:8000
       DOCTOR_STAFF_URL: http://doctor-staff-service:8000
@@ -870,6 +978,8 @@ services:
       A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
       A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
       A2A_OPERATIONS_URL: http://operations-agent:8000
+    volumes:
+      - sh_work:/app/.work
     ports:
       - "8303:8000"
     restart: unless-stopped
@@ -886,6 +996,15 @@ services:
       ENV_NAME: ${ENV_NAME:-local}
       ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
       LLM_MODE: ${LLM_MODE:-fake}
+      AOAI_ENDPOINT: ${AOAI_ENDPOINT:-}
+      AOAI_API_KEY: ${AOAI_API_KEY:-}
+      AOAI_API_VERSION: ${AOAI_API_VERSION:-2024-10-21}
+      CHAT_DEPLOYMENT: ${CHAT_DEPLOYMENT:-gpt-6-luna}
+      EMBED_DEPLOYMENT: ${EMBED_DEPLOYMENT:-text-embedding-3-small}
+      EMBED_DIMENSIONS: ${EMBED_DIMENSIONS:-1536}
+      SEARCH_ENDPOINT: ${SEARCH_ENDPOINT:-}
+      SEARCH_INDEX: ${SEARCH_INDEX:-hospital-kb}
+      RAG_TOP_K: ${RAG_TOP_K:-4}
       IDENTITY_URL: http://identity-service:8000
       PATIENT_URL: http://patient-service:8000
       DOCTOR_STAFF_URL: http://doctor-staff-service:8000
@@ -912,6 +1031,8 @@ services:
       A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
       A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
       A2A_OPERATIONS_URL: http://operations-agent:8000
+    volumes:
+      - sh_work:/app/.work
     ports:
       - "8304:8000"
     restart: unless-stopped
@@ -928,6 +1049,15 @@ services:
       ENV_NAME: ${ENV_NAME:-local}
       ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
       LLM_MODE: ${LLM_MODE:-fake}
+      AOAI_ENDPOINT: ${AOAI_ENDPOINT:-}
+      AOAI_API_KEY: ${AOAI_API_KEY:-}
+      AOAI_API_VERSION: ${AOAI_API_VERSION:-2024-10-21}
+      CHAT_DEPLOYMENT: ${CHAT_DEPLOYMENT:-gpt-6-luna}
+      EMBED_DEPLOYMENT: ${EMBED_DEPLOYMENT:-text-embedding-3-small}
+      EMBED_DIMENSIONS: ${EMBED_DIMENSIONS:-1536}
+      SEARCH_ENDPOINT: ${SEARCH_ENDPOINT:-}
+      SEARCH_INDEX: ${SEARCH_INDEX:-hospital-kb}
+      RAG_TOP_K: ${RAG_TOP_K:-4}
       IDENTITY_URL: http://identity-service:8000
       PATIENT_URL: http://patient-service:8000
       DOCTOR_STAFF_URL: http://doctor-staff-service:8000
@@ -954,6 +1084,8 @@ services:
       A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
       A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
       A2A_OPERATIONS_URL: http://operations-agent:8000
+    volumes:
+      - sh_work:/app/.work
     ports:
       - "8305:8000"
     restart: unless-stopped
@@ -970,6 +1102,15 @@ services:
       ENV_NAME: ${ENV_NAME:-local}
       ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
       LLM_MODE: ${LLM_MODE:-fake}
+      AOAI_ENDPOINT: ${AOAI_ENDPOINT:-}
+      AOAI_API_KEY: ${AOAI_API_KEY:-}
+      AOAI_API_VERSION: ${AOAI_API_VERSION:-2024-10-21}
+      CHAT_DEPLOYMENT: ${CHAT_DEPLOYMENT:-gpt-6-luna}
+      EMBED_DEPLOYMENT: ${EMBED_DEPLOYMENT:-text-embedding-3-small}
+      EMBED_DIMENSIONS: ${EMBED_DIMENSIONS:-1536}
+      SEARCH_ENDPOINT: ${SEARCH_ENDPOINT:-}
+      SEARCH_INDEX: ${SEARCH_INDEX:-hospital-kb}
+      RAG_TOP_K: ${RAG_TOP_K:-4}
       IDENTITY_URL: http://identity-service:8000
       PATIENT_URL: http://patient-service:8000
       DOCTOR_STAFF_URL: http://doctor-staff-service:8000
@@ -996,6 +1137,8 @@ services:
       A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
       A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
       A2A_OPERATIONS_URL: http://operations-agent:8000
+    volumes:
+      - sh_work:/app/.work
     ports:
       - "8306:8000"
     restart: unless-stopped
@@ -1012,6 +1155,15 @@ services:
       ENV_NAME: ${ENV_NAME:-local}
       ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
       LLM_MODE: ${LLM_MODE:-fake}
+      AOAI_ENDPOINT: ${AOAI_ENDPOINT:-}
+      AOAI_API_KEY: ${AOAI_API_KEY:-}
+      AOAI_API_VERSION: ${AOAI_API_VERSION:-2024-10-21}
+      CHAT_DEPLOYMENT: ${CHAT_DEPLOYMENT:-gpt-6-luna}
+      EMBED_DEPLOYMENT: ${EMBED_DEPLOYMENT:-text-embedding-3-small}
+      EMBED_DIMENSIONS: ${EMBED_DIMENSIONS:-1536}
+      SEARCH_ENDPOINT: ${SEARCH_ENDPOINT:-}
+      SEARCH_INDEX: ${SEARCH_INDEX:-hospital-kb}
+      RAG_TOP_K: ${RAG_TOP_K:-4}
       IDENTITY_URL: http://identity-service:8000
       PATIENT_URL: http://patient-service:8000
       DOCTOR_STAFF_URL: http://doctor-staff-service:8000
@@ -1038,6 +1190,8 @@ services:
       A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
       A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
       A2A_OPERATIONS_URL: http://operations-agent:8000
+    volumes:
+      - sh_work:/app/.work
     ports:
       - "8307:8000"
     restart: unless-stopped
@@ -1052,11 +1206,23 @@ services:
       PORT: 8000
       WORK_DIR: /app/.work
       ENV_NAME: ${ENV_NAME:-local}
+      AGENT_MODE: ${AGENT_MODE:-a2a}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      DATABASE_URL: ${DATABASE_URL_ORCHESTRATOR:-postgresql+psycopg://${PG_ADMIN_USER:-postgres}:${PG_ADMIN_PASSWORD:-localdevpg}@postgres:5432/orchestrator}
       BUS_BACKEND: ${BUS_BACKEND:-local}
       EVENT_BUS: ${EVENT_BUS:-local}
-      AGENT_MODE: ${AGENT_MODE:-a2a}
+      SERVICEBUS_NAMESPACE: ${SERVICEBUS_NAMESPACE:-}
+      SERVICEBUS_CONNECTION_STRING: ${SERVICEBUS_CONNECTION_STRING:-}
       LLM_MODE: ${LLM_MODE:-fake}
-      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      AOAI_ENDPOINT: ${AOAI_ENDPOINT:-}
+      AOAI_API_KEY: ${AOAI_API_KEY:-}
+      AOAI_API_VERSION: ${AOAI_API_VERSION:-2024-10-21}
+      CHAT_DEPLOYMENT: ${CHAT_DEPLOYMENT:-gpt-6-luna}
+      EMBED_DEPLOYMENT: ${EMBED_DEPLOYMENT:-text-embedding-3-small}
+      EMBED_DIMENSIONS: ${EMBED_DIMENSIONS:-1536}
+      SEARCH_ENDPOINT: ${SEARCH_ENDPOINT:-}
+      SEARCH_INDEX: ${SEARCH_INDEX:-hospital-kb}
+      RAG_TOP_K: ${RAG_TOP_K:-4}
       IDENTITY_URL: http://identity-service:8000
       PATIENT_URL: http://patient-service:8000
       DOCTOR_STAFF_URL: http://doctor-staff-service:8000
@@ -1089,5 +1255,94 @@ services:
       - "8300:8000"
     restart: unless-stopped
 
+  frontend:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-frontend:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+      orchestrator:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: frontend
+      PORT: 8080
+      ENV_NAME: ${ENV_NAME:-local}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.16.0
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATA_SOURCE_NAME: postgresql://${PG_ADMIN_USER:-postgres}:${PG_ADMIN_PASSWORD:-localdevpg}@postgres:5432/postgres?sslmode=disable
+    restart: unless-stopped
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    depends_on:
+      - postgres-exporter
+      - cadvisor
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports:
+      - "9090:9090"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana-oss:11.3.0
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-localgrafana}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+      - sh_grafana:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+
 volumes:
   sh_work:
+  sh_pgdata:
+  sh_grafana:

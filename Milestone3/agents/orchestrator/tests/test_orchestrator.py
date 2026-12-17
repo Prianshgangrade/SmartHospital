@@ -272,3 +272,59 @@ def test_ORC_ops_brief_fanout_and_event_inbox_and_a2a():
         ),
     )
     assert res.status == "COMPLETED" and res.result["figures"][0]["key"] == "occupancy"
+
+
+def test_ORC_postgres_json_saver_roundtrip():
+    import sqlite3
+
+    from agents.orchestrator.memory import PostgresJsonSaver
+
+    class _PgCurShim:
+        def __init__(self, sql_conn: sqlite3.Connection):
+            self._c = sql_conn.cursor()
+
+        def execute(self, sql: str, params: tuple = ()):
+            q = sql.replace("%s", "?")
+            if "ON CONFLICT" in q and "lg_checkpoints" in q:
+                q = (
+                    "INSERT OR REPLACE INTO lg_checkpoints "
+                    "(thread_id, checkpoint_ns, checkpoint_id, parent_checkpoint_id, type, checkpoint_b64, metadata_json) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)"
+                )
+            elif "ON CONFLICT" in q and "lg_writes" in q:
+                q = (
+                    "INSERT OR REPLACE INTO lg_writes "
+                    "(thread_id, checkpoint_ns, checkpoint_id, task_id, idx, channel, type, value_b64) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+                )
+            self._c.execute(q, params)
+
+        def fetchone(self):
+            return self._c.fetchone()
+
+        def fetchall(self):
+            return self._c.fetchall()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_a):
+            return False
+
+    class _PgConnShim:
+        def __init__(self):
+            self._db = sqlite3.connect(":memory:")
+
+        def cursor(self):
+            return _PgCurShim(self._db)
+
+    saver = PostgresJsonSaver(conn=_PgConnShim())
+    cfg = {"configurable": {"thread_id": "t-pg-1", "checkpoint_ns": ""}}
+    ckpt = {"v": 1, "id": "ckpt-001", "ts": "2026-12-17T00:00:00Z", "channel_values": {"k": "v"},
+            "channel_versions": {"k": 1}, "versions_seen": {}}
+    saved = saver.put(cfg, ckpt, {"source": "input", "step": 1}, {"k": 1})
+    saver.put_writes(saved, [("k", "w1")], task_id="task-1")
+    tup = saver.get_tuple(saved)
+    assert tup is not None and tup.checkpoint["id"] == "ckpt-001"
+    assert len(tup.pending_writes) == 1
+    assert len(list(saver.list(cfg, limit=5))) == 1

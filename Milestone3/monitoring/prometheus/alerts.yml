@@ -1,0 +1,146 @@
+groups:
+  - name: smarthospital-platform
+    rules:
+      - alert: ServiceDown
+        expr: up{job=~"smart-hospital-.*"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          alert_id: ALR-001
+        annotations:
+          summary: "Smart Hospital component {{ $labels.instance }} is down"
+          description: "Prometheus scrape failed for {{ $labels.instance }} ({{ $labels.job }}) for more than 1 minute."
+
+      - alert: HighHttp5xxRate
+        expr: |
+          (
+            sum by (service) (rate(sh_http_requests_total{status_class="5xx"}[5m]))
+            / clamp_min(sum by (service) (rate(sh_http_requests_total[5m])), 0.001)
+          ) > 0.05
+          and sum by (service) (increase(sh_http_requests_total[5m])) >= 20
+        for: 2m
+        labels:
+          severity: high
+          alert_id: ALR-002
+        annotations:
+          summary: "HTTP 5xx rate > 5% on {{ $labels.service }}"
+
+      - alert: HighApiLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le, service) (rate(sh_http_request_duration_ms_bucket[5m]))
+          ) > 800
+        for: 5m
+        labels:
+          severity: medium
+          alert_id: ALR-003
+        annotations:
+          summary: "p95 HTTP latency above 800 ms on {{ $labels.service }}"
+
+      - alert: DeadLetteredEvents
+        expr: sum by (service, event_type) (increase(sh_events_dead_lettered_total[10m])) > 0
+        for: 1m
+        labels:
+          severity: high
+          alert_id: ALR-004
+        annotations:
+          summary: "Dead-lettered events on {{ $labels.service }} ({{ $labels.event_type }})"
+
+      - alert: OutboxBacklogOrOldMessages
+        expr: sh_outbox_pending > 25 or sh_outbox_oldest_age_s > 120 or sh_events_oldest_age_s > 120
+        for: 2m
+        labels:
+          severity: high
+          alert_id: ALR-005
+        annotations:
+          summary: "Event / outbox backlog aging (>120s or >25 pending) on {{ $labels.service }}"
+
+      - alert: CriticalLabAlertLate
+        expr: sum(increase(sh_lab_critical_alerts_total{status="late"}[10m])) > 0
+        for: 0m
+        labels:
+          severity: critical
+          alert_id: ALR-006
+        annotations:
+          summary: "Unacknowledged critical lab alert became late"
+
+      - alert: ContainerHighRestarts
+        expr: sum by (name) (increase(container_start_time_seconds[15m])) > 3
+        for: 1m
+        labels:
+          severity: high
+          alert_id: ALR-007
+        annotations:
+          summary: "Container {{ $labels.name }} restarted more than 3 times in 15m"
+
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels:
+          severity: critical
+          alert_id: ALR-008
+        annotations:
+          summary: "PostgreSQL instance is unreachable by postgres-exporter"
+
+      - alert: PostgresHighConnections
+        expr: |
+          (
+            sum(pg_stat_activity_count)
+            / clamp_min(max(pg_settings_max_connections), 1)
+          ) > 0.8
+        for: 5m
+        labels:
+          severity: high
+          alert_id: ALR-008
+        annotations:
+          summary: "PostgreSQL active connections exceed 80% of max_connections"
+
+      - alert: LlmThrottling429
+        expr: |
+          (
+            sum(rate(sh_llm_errors_total{code="429"}[5m]))
+            / clamp_min(sum(rate(sh_agent_runs_total[5m])), 0.001)
+          ) > 0.1
+        for: 2m
+        labels:
+          severity: high
+          alert_id: ALR-009
+        annotations:
+          summary: "Azure OpenAI 429 throttling rate elevated"
+
+      - alert: GuardrailBlockSpike
+        expr: sum by (agent, rule) (increase(sh_agent_guardrail_blocks_total[15m])) >= 5
+        for: 0m
+        labels:
+          severity: medium
+          alert_id: ALR-010
+        annotations:
+          summary: "Guardrail blocks elevated ({{ $labels.agent }} / {{ $labels.rule }})"
+
+      - alert: AuthFailureSpike
+        expr: sum by (service, reason) (increase(sh_auth_failures_total[10m])) >= 10
+        for: 0m
+        labels:
+          severity: high
+          alert_id: ALR-011
+        annotations:
+          summary: "Auth failures spike on {{ $labels.service }} ({{ $labels.reason }})"
+
+      - alert: DailyTokenBudgetHigh
+        expr: sum by (agent) (increase(sh_llm_tokens_total[24h])) > 200000
+        for: 5m
+        labels:
+          severity: medium
+          alert_id: ALR-012
+        annotations:
+          summary: "Daily token budget threshold exceeded for {{ $labels.agent }}"
+
+      - alert: FailedWorkOpen
+        expr: sum by (service, kind) (sh_failed_work_open) > 0
+        for: 5m
+        labels:
+          severity: medium
+          alert_id: ALR-004
+        annotations:
+          summary: "Open failed_work items remain on {{ $labels.service }} ({{ $labels.kind }})"

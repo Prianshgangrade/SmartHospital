@@ -291,6 +291,16 @@ def make_a2a_app(agent_inst: Any, *, verify_jwt: bool = True) -> FastAPI:
     def health():
         return {"status": "ok", "service": meta["card_name"]}
 
+    @app.get("/metrics")
+    def prom_metrics():
+        from fastapi.responses import Response
+
+        from common import metrics
+        return Response(
+            content=metrics.render_prometheus(meta["card_name"]),
+            media_type="text/plain; version=0.0.4; charset=utf-8",
+        )
+
     @app.get("/ready")
     def ready():
         jwks_ok = True

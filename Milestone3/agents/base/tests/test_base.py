@@ -95,3 +95,35 @@ def test_memory_consent(tmp_path):
     assert m.set("P-1", "language", "hi", consent=False) is False and m.get("P-1") == {}
     assert m.set("P-1", "reminder_channel", "sms", consent=True) and m.get("P-1") == {"reminder_channel": "sms"}
     assert m.forget("P-1") == 1
+
+
+def test_aoai_client_kwargs_modes(monkeypatch):
+    from agents.base.llm import _aoai_kwargs
+
+    monkeypatch.setenv("AOAI_ENDPOINT", "https://example.invalid/openai/v1")
+    monkeypatch.setenv("AOAI_API_KEY", "k-test")
+    monkeypatch.setenv("AOAI_API_VERSION", "")
+    is_az, kw = _aoai_kwargs()
+    assert is_az is False and kw["base_url"] == "https://example.invalid/openai/v1"
+
+    monkeypatch.setenv("AOAI_ENDPOINT", "https://example.invalid")
+    monkeypatch.setenv("AOAI_API_VERSION", "2024-10-21")
+    is_az2, kw2 = _aoai_kwargs()
+    assert is_az2 is True and kw2["azure_endpoint"] == "https://example.invalid"
+    assert kw2["api_version"] == "2024-10-21"
+
+
+def test_resilient_embedder_fallback(monkeypatch):
+    from agents.base.llm import Embedder, ResilientEmbedder, get_embedder
+
+    class _BoomEmbedder(Embedder):
+        def embed(self, texts, agent="system"):
+            raise RuntimeError("deployment not found")
+
+    emb = ResilientEmbedder(_BoomEmbedder("missing"))
+    vecs = emb.embed(["chest pain triage"], agent="triage")
+    assert len(vecs) == 1 and len(vecs[0]) == 256 and emb._use_fallback is True
+
+    monkeypatch.setenv("LLM_MODE", "real")
+    monkeypatch.setenv("EMBED_MODE", "fake")
+    assert type(get_embedder()).__name__ == "FakeEmbeddings"

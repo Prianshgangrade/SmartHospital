@@ -37,7 +37,8 @@ clinical_docs|agents.clinical_docs.a2a_server|8303
 lab_results|agents.lab_results.a2a_server|8304
 pharmacy_safety|agents.pharmacy_safety.a2a_server|8305
 billing_insurance|agents.billing_insurance.a2a_server|8306
-operations|agents.operations.a2a_server|8307"
+operations|agents.operations.a2a_server|8307
+frontend|frontend.app|8080"
 SEED_ORDER="identity patient doctor_staff appointment emr lab pharmacy billing bed_ward notification"
 
 mod_exists() { [ -f "$ROOT/$(echo "$1" | tr . /).py" ]; }

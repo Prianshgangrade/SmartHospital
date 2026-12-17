@@ -6,7 +6,7 @@ from typing import Any
 
 import httpx
 
-from common import auth, config
+from common import auth, config, metrics
 from common import logging as shlog
 from common.errors import AppError, DepTimeoutError, DepUnavailableError
 from common.telemetry import inject_headers
@@ -54,6 +54,7 @@ class ServiceClient:
     def _check_circuit(self) -> None:
         if self._fails >= self.cb_threshold:
             if time.time() - self._opened_at < self.cb_reset:
+                metrics.record_circuit_open(self.name)
                 shlog.get_logger("http").warning("circuit.open", status="open")
                 raise DepUnavailableError(f"{self.name} circuit open")
             self._fails = self.cb_threshold - 1  # half-open: one probe
@@ -62,6 +63,7 @@ class ServiceClient:
         self._fails += 1
         if self._fails >= self.cb_threshold:
             self._opened_at = time.time()
+            metrics.record_circuit_open(self.name)
 
     def request(self, method: str, path: str, *, json: Any = None, params: dict | None = None,
                 headers: dict | None = None, token: str | None = None, idempotent: bool | None = None) -> httpx.Response:
@@ -72,21 +74,28 @@ class ServiceClient:
         attempts = 1 + (self.retries if can_retry else 0)
         last: Exception | None = None
         for i in range(attempts):
+            t0 = time.perf_counter()
             try:
                 r = self._client.request(method, path, json=json, params=params, headers=hdrs)
             except httpx.TimeoutException:
+                metrics.record_dependency_call(self.name, None, ok=False, duration_ms=(time.perf_counter() - t0) * 1000.0)
                 last = DepTimeoutError(f"{self.name} timeout")
             except httpx.TransportError:
+                metrics.record_dependency_call(self.name, None, ok=False, duration_ms=(time.perf_counter() - t0) * 1000.0)
                 last = DepUnavailableError(f"{self.name} unreachable")
             else:
+                dur = (time.perf_counter() - t0) * 1000.0
                 if r.status_code in (502, 503, 504) and i < attempts - 1:
+                    metrics.record_dependency_call(self.name, r.status_code, ok=False, duration_ms=dur)
                     last = DepUnavailableError(f"{self.name} unavailable")
                 else:
                     if r.status_code >= 500:
+                        metrics.record_dependency_call(self.name, r.status_code, ok=False, duration_ms=dur)
                         self._fail()
                         if r.status_code == 504:
                             raise DepTimeoutError(f"{self.name} timeout")
                         raise DepUnavailableError(f"{self.name} unavailable")
+                    metrics.record_dependency_call(self.name, r.status_code, ok=True, duration_ms=dur)
                     self._fails = 0
                     return r
             if i < attempts - 1:

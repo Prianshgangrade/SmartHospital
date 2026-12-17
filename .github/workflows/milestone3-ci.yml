@@ -35,7 +35,7 @@ jobs:
       - name: Lint check (syntax, imports, bugs)
         run: |
           ruff check --select F,E9,W,I,UP017,UP035,UP037 .
-          ruff check --ignore E501 data/tests/ infra/foundry_setup.py scripts/compare_foundry.py scripts/compare_maf.py scripts/export_openapi.py scripts/purge_patient_memory.py scripts/set_env.py tests/
+          ruff check --ignore E501 data/tests/ infra/foundry_setup.py scripts/compare_foundry.py scripts/compare_maf.py scripts/export_openapi.py scripts/purge_patient_memory.py scripts/set_env.py scripts/setup_servicebus.py common/alembic_env.py frontend/ tests/
 
       - name: Unit, contract, monitoring, and evaluation checks
         env:

@@ -90,6 +90,7 @@ def test_FND_foundry_and_utility_scripts_dry_run():
         ["scripts/compare_foundry.py", "--dry-run"],
         ["scripts/compare_maf.py", "--dry-run"],
         ["scripts/purge_patient_memory.py", "--patient-id", "P-1001", "--dry-run"],
+        ["scripts/setup_servicebus.py", "--dry-run"],
         ["scripts/export_openapi.py", "--check"],
     ):
         r = subprocess.run([sys.executable, *args], cwd=ROOT, capture_output=True, text=True)

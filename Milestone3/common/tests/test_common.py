@@ -132,6 +132,20 @@ def test_metric_names_exist():
         assert n in metrics.METRICS
     metrics.record_booking("patient", "DEP-01")
     assert metrics.get_total(metrics.M_APPOINTMENTS_BOOKED, channel="portal") >= 1
+    metrics.record_http_request("GET", 200, 42.0, service="unit-svc")
+    metrics.record_db_query(12.0, service="unit-svc", ok=True)
+    metrics.record_dependency_call("patient-service", 200, ok=True, duration_ms=15.0, service="unit-svc")
+    metrics.record_circuit_open("patient-service", service="unit-svc")
+    metrics.record_rag_query("triage", empty=False, latency_ms=9.0, service="unit-svc")
+    prom = metrics.render_prometheus("unit-svc")
+    for expected in (
+        "sh_http_request_duration_ms_bucket",
+        "sh_db_queries_total",
+        "sh_dependency_requests_total",
+        "sh_circuit_breaker_open_total",
+        "sh_rag_queries_total",
+    ):
+        assert expected in prom
 
 
 def test_patient_ref_vector():

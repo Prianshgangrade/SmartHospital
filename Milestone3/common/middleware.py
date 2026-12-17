@@ -38,10 +38,12 @@ class CorrelationIdMiddleware(BaseHTTPMiddleware):
             return response
         finally:
             path = request.url.path
-            if path not in ("/health", "/ready"):
+            dur_ms = int((time.perf_counter() - t0) * 1000)
+            if path not in ("/health", "/ready", "/metrics"):
+                metrics.record_http_request(request.method, status, dur_ms)
                 shlog.get_logger("http").info(
                     "http.request", operation=operation_name(request), status=status,
-                    duration_ms=int((time.perf_counter() - t0) * 1000), user_role=shlog.user_role_var.get())
+                    duration_ms=dur_ms, user_role=shlog.user_role_var.get())
 
 
 

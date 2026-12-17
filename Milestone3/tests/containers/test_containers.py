@@ -28,6 +28,7 @@ def _all_dockerfiles() -> list[Path]:
     files += [ROOT / "mcp_servers" / m / "Dockerfile" for m in MCPS]
     files += [ROOT / "agents" / a / "Dockerfile" for a in AGENTS]
     files.append(ROOT / "agents" / "orchestrator" / "Dockerfile")
+    files.append(ROOT / "frontend" / "Dockerfile")
     return files
 
 
@@ -46,7 +47,7 @@ def test_CON_pinned_requirements():
 def test_CON_dockerfiles_non_root_slim_healthcheck_and_no_secrets():
     secret_re = re.compile(r"(PASSWORD|SECRET|API_KEY)\s*=\s*\S+", re.IGNORECASE)
     files = _all_dockerfiles()
-    assert len(files) == 26
+    assert len(files) == 27
     for p in files:
         assert p.exists(), f"missing {p}"
         txt = p.read_text(encoding="utf-8")
@@ -65,16 +66,55 @@ def test_CON_compose_unverified_and_valid_yaml():
     assert "UNVERIFIED" in txt
     data = yaml.safe_load(txt)
     svcs = data["services"]
-    for name in ("postgres", "otel-collector", "migrate", "orchestrator",
+    for name in ("postgres", "otel-collector", "migrate", "orchestrator", "frontend",
+                 "postgres-exporter", "cadvisor", "prometheus", "grafana",
                  "identity-service", "appointment-service", "billing-mcp", "concierge-agent"):
         assert name in svcs
-    assert len(svcs) == 28
+    assert len(svcs) == 33
 
     vm_path = ROOT / "docker-compose.vm.yml"
     assert vm_path.exists()
     vm_data = yaml.safe_load(vm_path.read_text(encoding="utf-8"))
-    assert len(vm_data["services"]) == 26
+    assert len(vm_data["services"]) == 32
+    for name in ("postgres", "migrate", "frontend", "postgres-exporter", "cadvisor", "prometheus", "grafana"):
+        assert name in vm_data["services"]
     assert (
         vm_data["services"]["orchestrator"]["image"]
         == "${DOCKERHUB_USERNAME}/smarthospital-orchestrator:${IMAGE_TAG:-latest}"
     )
+    assert "AOAI_ENDPOINT" in vm_data["services"]["orchestrator"]["environment"]
+    assert "SERVICEBUS_CONNECTION_STRING" in vm_data["services"]["billing-service"]["environment"]
+    assert "STORAGE_CONNECTION_STRING" in vm_data["services"]["billing-service"]["environment"]
+    assert "sh_work:/app/.work" in vm_data["services"]["concierge-agent"]["volumes"]
+
+
+def test_CON_alembic_postgres_prometheus_and_grafana_assets():
+    import json
+
+    assert (ROOT / "infra" / "postgres" / "init-dbs.sh").exists()
+    for comp in [*SERVICES, "../agents/orchestrator"]:
+        base = (ROOT / "agents" / "orchestrator") if comp.startswith("..") else (ROOT / "services" / comp)
+        assert (base / "alembic.ini").exists(), f"missing alembic.ini in {base}"
+        assert (base / "migrations" / "env.py").exists()
+        assert (base / "migrations" / "versions" / "0001_initial.py").exists()
+
+    prom = yaml.safe_load((ROOT / "monitoring" / "prometheus" / "prometheus.yml").read_text(encoding="utf-8"))
+    jobs = {j["job_name"] for j in prom["scrape_configs"]}
+    assert {"smart-hospital-services", "postgres", "cadvisor"} <= jobs
+    alerts = yaml.safe_load((ROOT / "monitoring" / "prometheus" / "alerts.yml").read_text(encoding="utf-8"))
+    assert len(alerts["groups"][0]["rules"]) >= 12
+    ds = yaml.safe_load(
+        (ROOT / "monitoring" / "grafana" / "provisioning" / "datasources" / "prometheus.yml").read_text(encoding="utf-8")
+    )
+    assert ds["datasources"][0]["url"] == "http://prometheus:9090" and ds["datasources"][0]["uid"] == "prometheus"
+    for name in (
+        "smarthospital-overview.json",
+        "01-platform-health.json",
+        "02-api-dependency.json",
+        "03-clinical-operations.json",
+        "04-messaging-workflow.json",
+        "05-agents-llm.json",
+        "06-security-audit.json",
+    ):
+        dash = json.loads((ROOT / "monitoring" / "grafana" / "dashboards" / name).read_text(encoding="utf-8"))
+        assert len(dash["panels"]) >= 8

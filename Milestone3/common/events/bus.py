@@ -205,55 +205,173 @@ class InMemoryBus(LocalBus):
         super().__init__(":memory:", seed_topology=seed_topology)
 
 
-class ServiceBusBus:  # pragma: no cover - needs Azure (BLOCKED: provider unregistered)
-    """Azure Service Bus adapter (azure-servicebus imported lazily). Not exercised locally."""
+class ServiceBusBus:
+    """Azure Service Bus adapter supporting connection-string or Managed Identity auth."""
 
-    def __init__(self, namespace: str | None = None, connection_string: str | None = None):
-        from azure.servicebus import ServiceBusClient
+    def __init__(
+        self,
+        namespace: str | None = None,
+        connection_string: str | None = None,
+        *,
+        client: Any = None,
+        admin_client: Any = None,
+    ):
         self.namespace = namespace or config.get("SERVICEBUS_NAMESPACE")
-        cs = connection_string or config.get("SERVICEBUS_CONNECTION_STRING")
-        if cs:
-            self.client = ServiceBusClient.from_connection_string(cs)
+        self._cs = connection_string or config.get("SERVICEBUS_CONNECTION_STRING")
+        self._lock = threading.RLock()
+        if client is not None:
+            self.client = client
         else:
-            from azure.identity import DefaultAzureCredential
-            self.client = ServiceBusClient(self.namespace, DefaultAzureCredential())
+            from azure.servicebus import ServiceBusClient
+            if self._cs:
+                self.client = ServiceBusClient.from_connection_string(self._cs)
+            else:
+                from azure.identity import DefaultAzureCredential
+                if not self.namespace:
+                    raise ValueError("SERVICEBUS_CONNECTION_STRING or SERVICEBUS_NAMESPACE is required")
+                self.client = ServiceBusClient(self.namespace, DefaultAzureCredential())
+        self._admin_client = admin_client
+        self._senders: dict[str, Any] = {}
         self._receivers: dict[str, Any] = {}
         self._sub_topic = {s: t for t, s, _ in SUBSCRIPTIONS}
 
+    def _admin(self) -> Any:
+        with self._lock:
+            if self._admin_client is None:
+                from azure.servicebus.management import ServiceBusAdministrationClient
+                if self._cs:
+                    self._admin_client = ServiceBusAdministrationClient.from_connection_string(self._cs)
+                else:
+                    from azure.identity import DefaultAzureCredential
+                    self._admin_client = ServiceBusAdministrationClient(self.namespace, DefaultAzureCredential())
+            return self._admin_client
+
+    def _sender(self, topic: str) -> Any:
+        with self._lock:
+            if topic not in self._senders:
+                self._senders[topic] = self.client.get_topic_sender(topic)
+            return self._senders[topic]
+
     def publish(self, topic: str, envelope: dict) -> None:
         from azure.servicebus import ServiceBusMessage
-        m = ServiceBusMessage(json.dumps(envelope, separators=(",", ":")), content_type="application/json",
-                              message_id=envelope["event_id"], subject=envelope["event_type"],
-                              correlation_id=envelope["correlation_id"],
-                              application_properties={"event_type": envelope["event_type"],
-                                                      "event_version": envelope["event_version"],
-                                                      "producer": envelope["producer"]})
-        with self.client.get_topic_sender(topic) as s:
-            s.send_messages(m)
+        m = ServiceBusMessage(
+            json.dumps(envelope, separators=(",", ":")),
+            content_type="application/json",
+            message_id=envelope["event_id"],
+            subject=envelope["event_type"],
+            correlation_id=envelope["correlation_id"],
+            application_properties={
+                "event_type": envelope["event_type"],
+                "event_version": envelope["event_version"],
+                "producer": envelope["producer"],
+            },
+        )
+        self._sender(topic).send_messages(m)
 
-    def subscribe(self, topic, subscription, event_types=None) -> None:
-        self._sub_topic[subscription] = topic
+    def subscribe(self, topic: str, subscription: str, event_types: list[str] | None = None) -> None:
+        with self._lock:
+            self._sub_topic[subscription] = topic
 
-    def _rx(self, subscription: str):
-        if subscription not in self._receivers:
-            self._receivers[subscription] = self.client.get_subscription_receiver(
-                self._sub_topic[subscription], subscription)
-        return self._receivers[subscription]
+    def _topic_for(self, subscription: str) -> str:
+        topic = self._sub_topic.get(subscription)
+        if not topic:
+            raise KeyError(f"unknown subscription {subscription}")
+        return topic
 
-    def receive(self, subscription, max_messages=10, lock_seconds=30):
+    def _rx(self, subscription: str) -> Any:
+        with self._lock:
+            if subscription not in self._receivers:
+                self._receivers[subscription] = self.client.get_subscription_receiver(
+                    self._topic_for(subscription), subscription
+                )
+            return self._receivers[subscription]
+
+    def receive(self, subscription: str, max_messages: int = 10, lock_seconds: float = 30) -> list[BusMessage]:
         msgs = self._rx(subscription).receive_messages(max_message_count=max_messages, max_wait_time=2)
-        return [BusMessage(self._sub_topic[subscription], subscription, b"".join(m.body).decode(),
-                           m.delivery_count or 1, m.message_id, m.subject, token=m) for m in msgs]
+        topic = self._topic_for(subscription)
+        out: list[BusMessage] = []
+        for m in msgs:
+            raw = m.body
+            body = raw.decode() if isinstance(raw, (bytes, bytearray)) else b"".join(raw).decode()
+            out.append(
+                BusMessage(
+                    topic,
+                    subscription,
+                    body,
+                    m.delivery_count or 1,
+                    m.message_id,
+                    m.subject,
+                    token=m,
+                )
+            )
+        return out
 
-    def complete(self, msg): self._rx(msg.subscription).complete_message(msg.token)
-    def abandon(self, msg, delay=0.0): self._rx(msg.subscription).abandon_message(msg.token)
+    def complete(self, msg: BusMessage) -> None:
+        self._rx(msg.subscription).complete_message(msg.token)
 
-    def dead_letter(self, msg, reason, description=None):
-        self._rx(msg.subscription).dead_letter_message(msg.token, reason=reason, error_description=description)
+    def abandon(self, msg: BusMessage, delay: float = 0.0) -> None:
+        self._rx(msg.subscription).abandon_message(msg.token)
 
-    def dead_letters(self, subscription): return []
-    def pending_count(self, subscription): return 0
-    def ping(self): return True
+    def dead_letter(self, msg: BusMessage, reason: str, description: str | None = None) -> None:
+        self._rx(msg.subscription).dead_letter_message(
+            msg.token, reason=reason, error_description=description
+        )
+
+    def dead_letters(self, subscription: str, limit: int = 50) -> list[dict]:
+        from azure.servicebus import ServiceBusSubQueue
+        topic = self._topic_for(subscription)
+        with self.client.get_subscription_receiver(topic, subscription, sub_queue=ServiceBusSubQueue.DEAD_LETTER) as rx:
+            msgs = rx.peek_messages(max_message_count=limit)
+        out: list[dict] = []
+        for m in msgs:
+            raw = m.body
+            body = raw.decode() if isinstance(raw, (bytes, bytearray)) else b"".join(raw).decode()
+            out.append(
+                {
+                    "message_id": m.message_id,
+                    "subject": m.subject,
+                    "body": body,
+                    "reason": getattr(m, "dead_letter_reason", None),
+                    "description": getattr(m, "dead_letter_error_description", None),
+                    "delivery_count": m.delivery_count or 0,
+                }
+            )
+        return out
+
+    def pending_count(self, subscription: str) -> int:
+        try:
+            props = self._admin().get_subscription_runtime_properties(
+                self._topic_for(subscription), subscription
+            )
+            return int(getattr(props, "active_message_count", 0) or 0)
+        except Exception:  # noqa: S110
+            return 0
+
+    def ping(self) -> bool:
+        try:
+            self._admin().get_namespace_properties()
+            return True
+        except Exception:
+            return self.client is not None
+
+    def close(self) -> None:
+        with self._lock:
+            for r in self._receivers.values():
+                try:
+                    r.close()
+                except Exception:  # noqa: S110
+                    pass
+            for s in self._senders.values():
+                try:
+                    s.close()
+                except Exception:  # noqa: S110
+                    pass
+            self._receivers.clear()
+            self._senders.clear()
+            try:
+                self.client.close()
+            except Exception:  # noqa: S110
+                pass
 
 
 _default: dict[str, Any] = {}
