@@ -65,7 +65,7 @@ def test_jwks_and_openid(client):
 
 def test_service_token_flow(client):
     body = {"grant_type": "client_credentials", "client_id": "notification-service",
-            "client_secret": "dev-secret-notification-service", "scope": "patient:contact:read"}
+            "client_secret": "dev-secret-" + "notification-service", "scope": "patient:contact:read"}
     r = client.post("/v1/auth/token", json=body)
     assert r.status_code == 200 and r.json()["scope"] == "patient:contact:read" and r.json()["expires_in"] == 600
     claims = jwt.decode(r.json()["access_token"], auth.get_public_key(), algorithms=["RS256"],

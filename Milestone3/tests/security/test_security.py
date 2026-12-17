@@ -27,7 +27,11 @@ def test_SEC_jwt_tampering_alg_none_and_expired_rejected():
     assert c.get("/v1/patients", headers={"Authorization": f"Bearer {none_tok}"}).status_code == 401
 
     # HS256 forged token
-    hs_tok = jwt.encode({"sub": "U-X", "role": "administrator", "iss": auth.issuer(), "aud": auth.audience(), "exp": 9999999999}, "secret-hs256-key-32-bytes-minimum!", algorithm="HS256")
+    hs_tok = jwt.encode(
+        {"sub": "U-X", "role": "administrator", "iss": auth.issuer(), "aud": auth.audience(), "exp": 9999999999},
+        "0" * 32,
+        algorithm="HS256",
+    )
     assert c.get("/v1/patients", headers={"Authorization": f"Bearer {hs_tok}"}).status_code == 401
 
     # Expired token
@@ -37,7 +41,7 @@ def test_SEC_jwt_tampering_alg_none_and_expired_rejected():
 
 def test_SEC_gateway_key_enforcement_and_exempt_routes(monkeypatch):
     monkeypatch.setenv("ENFORCE_GATEWAY_KEY", "true")
-    monkeypatch.setenv("GATEWAY_SHARED_KEY", "gw-secret-key-123")
+    monkeypatch.setenv("GATEWAY_SHARED_KEY", "gw-00000000000000")
     app = create_app("patient-service", [patient_router], engine=make_engine(url="sqlite://"), bus=InMemoryBus(), start_background=False)
     c = TestClient(app)
 
@@ -46,7 +50,7 @@ def test_SEC_gateway_key_enforcement_and_exempt_routes(monkeypatch):
     hdr = auth_headers("receptionist")
     assert c.get("/v1/patients", params={"q": "alpha"}, headers=hdr).status_code == 401
     assert c.get("/v1/patients", params={"q": "alpha"}, headers={**hdr, "X-Gateway-Key": "wrong"}).status_code == 401
-    assert c.get("/v1/patients", params={"q": "alpha"}, headers={**hdr, "X-Gateway-Key": "gw-secret-key-123"}).status_code == 200
+    assert c.get("/v1/patients", params={"q": "alpha"}, headers={**hdr, "X-Gateway-Key": "gw-00000000000000"}).status_code == 200
 
 
 def test_SEC_rbac_403_audited_and_sql_injection_safe():
