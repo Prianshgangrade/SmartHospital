@@ -1,0 +1,29 @@
+{
+  "id": "ALR-013",
+  "name": "monthly-budget",
+  "title": "Monthly budget",
+  "kind": "budget",
+  "severity": 3,
+  "window": "P1M",
+  "frequency": "P1M",
+  "runbook": "monitoring/runbook.md#alr-013-monthly-budget",
+  "description": "Azure budget AZ_BUDGET_AMOUNT: notifications at 80 and 100 percent of actual cost to AZ_BUDGET_EMAIL.",
+  "tags": {
+    "project": "smarthospital"
+  },
+  "action_group": "__ACTION_GROUP_ID__",
+  "rules": [
+    {
+      "suffix": null,
+      "scope": "__SUBSCRIPTION_RG__",
+      "budget_amount": "__AZ_BUDGET_AMOUNT__",
+      "thresholds": [
+        80,
+        100
+      ],
+      "contact_emails": [
+        "__AZ_BUDGET_EMAIL__"
+      ]
+    }
+  ]
+}

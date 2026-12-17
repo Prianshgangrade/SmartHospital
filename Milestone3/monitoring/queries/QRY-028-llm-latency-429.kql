@@ -1,0 +1,8 @@
+let range = 24h;
+let svc = dynamic([]);
+// QRY-028 llm-latency-429: model latency and 429 rate at attempt level; D5-P06. AppDependencies, AppMetrics.
+let calls = AppDependencies | where TimeGenerated > ago(range) and Name == 'llm.call' | summarize calls = count(), p95_ms = percentile(DurationMs, 95) by bin(TimeGenerated, 1h);
+let errs = AppMetrics | where TimeGenerated > ago(range) and Name == 'sh.llm.errors' and tostring(Properties.code) == '429' | summarize e429 = sum(Sum) by bin(TimeGenerated, 1h);
+calls | join kind=leftouter errs on TimeGenerated
+| extend rate_429 = iff(calls == 0, 0.0, coalesce(e429, 0.0) / calls)
+| project TimeGenerated, calls, p95_ms, rate_429

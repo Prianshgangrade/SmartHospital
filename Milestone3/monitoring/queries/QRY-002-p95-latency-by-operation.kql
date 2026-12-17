@@ -1,0 +1,7 @@
+let range = 6h;
+let svc = dynamic([]);
+// QRY-002 p95-latency-by-operation: (ref 2); D1-P03. AppRequests.
+AppRequests
+| where TimeGenerated > ago(range) and (array_length(svc) == 0 or AppRoleName in (svc))
+| summarize p95_ms = percentile(DurationMs, 95), calls = count() by AppRoleName, Name
+| top 15 by p95_ms desc

@@ -1,0 +1,15 @@
+# Base runtime dependencies shared across services, MCP servers, and agents (pinned ==)
+fastapi==0.168.1
+uvicorn==0.58.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+httpx==0.29.0
+PyJWT==2.15.1
+cryptography==51.0.1
+python-dotenv==1.2.4
+PyYAML==6.0.5
+jsonschema==4.26.0
+azure-identity==1.27.1
+azure-monitor-opentelemetry==1.8.2
+opentelemetry-api==1.46.1
+opentelemetry-sdk==1.46.1

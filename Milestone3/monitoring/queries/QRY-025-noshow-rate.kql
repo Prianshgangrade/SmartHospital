@@ -1,0 +1,7 @@
+let range = 7d;
+let svc = dynamic([]);
+// QRY-025 noshow-rate: no-show rate by department; D3-P02. AppMetrics.
+AppMetrics
+| where TimeGenerated > ago(range) and Name in ('sh.appointments.booked', 'sh.appointments.noshow')
+| summarize booked = sumif(Sum, Name == 'sh.appointments.booked'), noshow = sumif(Sum, Name == 'sh.appointments.noshow') by department = tostring(Properties.department)
+| extend noshow_rate = iff(booked == 0, 0.0, noshow / booked)

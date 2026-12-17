@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sh:event:PatientRegistered:v1",
+  "title": "PatientRegistered",
+  "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "event_version",
+    "occurred_at",
+    "producer",
+    "correlation_id",
+    "traceparent",
+    "patient_ref",
+    "data"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "event_type": {
+      "const": "PatientRegistered"
+    },
+    "event_version": {
+      "const": 1
+    },
+    "occurred_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+    },
+    "producer": {
+      "const": "patient-service"
+    },
+    "correlation_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{1,64}$"
+    },
+    "traceparent": {
+      "type": "string",
+      "pattern": "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
+    },
+    "patient_ref": {
+      "type": "string",
+      "pattern": "^p_[0-9a-f]{12}$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "patient_id",
+        "payer_type",
+        "consent_recorded"
+      ],
+      "properties": {
+        "patient_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]{1,64}$"
+        },
+        "payer_type": {
+          "type": "string",
+          "enum": [
+            "self",
+            "insured"
+          ]
+        },
+        "consent_recorded": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

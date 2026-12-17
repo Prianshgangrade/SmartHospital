@@ -1,0 +1,6 @@
+let range = 24h;
+let svc = dynamic([]);
+// QRY-023 dependency-failures: outbound HTTP dependency failures; D2-P04. AppDependencies.
+AppDependencies
+| where TimeGenerated > ago(range) and Type == 'HTTP' and Success == false and (array_length(svc) == 0 or AppRoleName in (svc))
+| summarize failures = count() by AppRoleName, Target, ResultCode, bin(TimeGenerated, 15m)

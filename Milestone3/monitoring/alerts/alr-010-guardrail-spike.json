@@ -1,0 +1,26 @@
+{
+  "id": "ALR-010",
+  "name": "guardrail-spike",
+  "title": "Guardrail block spike",
+  "kind": "scheduled_query",
+  "severity": 3,
+  "window": "PT1H",
+  "frequency": "PT15M",
+  "runbook": "monitoring/runbook.md#alr-010-guardrail-spike",
+  "description": "Guardrail blocks in the last hour > 3 x hourly mean of the previous 7 days AND >= 5 blocks.",
+  "tags": {
+    "project": "smarthospital"
+  },
+  "action_group": "__ACTION_GROUP_ID__",
+  "rules": [
+    {
+      "suffix": null,
+      "scope": "__LAW_ID__",
+      "query": "let cur = toscalar(AppMetrics | where TimeGenerated > ago(1h) and Name == 'sh.agent.guardrail_blocks' | summarize sum(Sum));\nlet base = toscalar(AppMetrics | where TimeGenerated between (ago(7d) .. ago(1h)) and Name == 'sh.agent.guardrail_blocks' | summarize sum(Sum) / 167.0);\nprint blocks = coalesce(cur, 0.0), baseline_h = coalesce(base, 0.0)\n| where blocks >= 5 and blocks > 3 * baseline_h",
+      "operator": "GreaterThan",
+      "threshold": 0,
+      "aggregation": "Count",
+      "split_by": null
+    }
+  ]
+}

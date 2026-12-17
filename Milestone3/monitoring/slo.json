@@ -1,0 +1,122 @@
+[
+  {
+    "id": "SLO-001",
+    "name": "Gateway availability (successful health checks)",
+    "sli_good": "AppAvailabilityResults success for avail-gateway",
+    "sli_valid": "all results of avail-gateway",
+    "target": 99.5,
+    "window": "30d",
+    "query": "monitoring/queries/QRY-031-slo-gateway-availability.kql",
+    "tile_on": [
+      "D1"
+    ],
+    "error_budget": "budget_left = 1 - (valid - good) / (valid * (1 - target)); red < 0, amber < 0.25"
+  },
+  {
+    "id": "SLO-002",
+    "name": "Booking API requests faster than 800 ms",
+    "sli_good": "POST /v1/appointments DurationMs < 800",
+    "sli_valid": "all POST /v1/appointments",
+    "target": 95,
+    "window": "30d",
+    "query": "monitoring/queries/QRY-032-slo-booking-fast.kql",
+    "tile_on": [
+      "D1"
+    ],
+    "error_budget": "budget_left = 1 - (valid - good) / (valid * (1 - target)); red < 0, amber < 0.25"
+  },
+  {
+    "id": "SLO-003",
+    "name": "Booking requests succeeding (non-5xx)",
+    "sli_good": "POST /v1/appointments ResultCode < 500",
+    "sli_valid": "all POST /v1/appointments",
+    "target": 99,
+    "window": "30d",
+    "query": "monitoring/queries/QRY-033-slo-booking-success.kql",
+    "tile_on": [
+      "D1"
+    ],
+    "error_budget": "budget_left = 1 - (valid - good) / (valid * (1 - target)); red < 0, amber < 0.25"
+  },
+  {
+    "id": "SLO-004",
+    "name": "Lab results delivered to EMR within 60 seconds of entry",
+    "sli_good": "lab.result.entered with lab_result.copied <= 60 s later",
+    "sli_valid": "lab.result.entered",
+    "target": 95,
+    "window": "7d",
+    "query": "monitoring/queries/QRY-034-slo-lab-to-emr.kql",
+    "tile_on": [
+      "D1",
+      "D4"
+    ],
+    "error_budget": "budget_left = 1 - (valid - good) / (valid * (1 - target)); red < 0, amber < 0.25"
+  },
+  {
+    "id": "SLO-005",
+    "name": "Critical lab alerts delivered to a doctor within 1 minute",
+    "sli_good": "critical_alert.detected with notification.delivered <= 60 s later",
+    "sli_valid": "critical_alert.detected",
+    "target": 99,
+    "window": "7d",
+    "query": "monitoring/queries/QRY-035-slo-critical-delivery.kql",
+    "tile_on": [
+      "D1",
+      "D4"
+    ],
+    "error_budget": "budget_left = 1 - (valid - good) / (valid * (1 - target)); red < 0, amber < 0.25"
+  },
+  {
+    "id": "SLO-006",
+    "name": "Events processed without dead-lettering",
+    "sli_good": "sh.events.consumed sum",
+    "sli_valid": "consumed + dead_lettered sum",
+    "target": 99.9,
+    "window": "7d",
+    "query": "monitoring/queries/QRY-036-slo-events-processed.kql",
+    "tile_on": [
+      "D1",
+      "D4"
+    ],
+    "error_budget": "budget_left = 1 - (valid - good) / (valid * (1 - target)); red < 0, amber < 0.25"
+  },
+  {
+    "id": "SLO-007",
+    "name": "Agent requests completed without system error",
+    "sli_good": "sh.agent.runs status ok or blocked",
+    "sli_valid": "all sh.agent.runs",
+    "target": 97,
+    "window": "7d",
+    "query": "monitoring/queries/QRY-037-slo-agent-success.kql",
+    "tile_on": [
+      "D1"
+    ],
+    "error_budget": "budget_left = 1 - (valid - good) / (valid * (1 - target)); red < 0, amber < 0.25"
+  },
+  {
+    "id": "SLO-008",
+    "name": "Time to detect a simulated incident (drill)",
+    "sli_good": "drills with detect_minutes <= 5",
+    "sli_valid": "all drills",
+    "target": "5 minutes or less",
+    "window": "per drill",
+    "query": "monitoring/queries/QRY-038-slo-drill-detect.kql",
+    "tile_on": [
+      "D1"
+    ],
+    "error_budget": "worst detect_minutes of latest drills; green when <= 5"
+  },
+  {
+    "id": "SLO-009",
+    "name": "Critical lab alerts acknowledged within CRITICAL_ACK_TARGET_MIN",
+    "sli_good": "critical_alert.acknowledged within target of detection",
+    "sli_valid": "critical_alert.detected",
+    "target": 95,
+    "window": "7d",
+    "query": "monitoring/queries/QRY-039-slo-critical-ack.kql",
+    "tile_on": [
+      "D1"
+    ],
+    "error_budget": "budget_left = 1 - (valid - good) / (valid * (1 - target)); red < 0, amber < 0.25"
+  }
+]

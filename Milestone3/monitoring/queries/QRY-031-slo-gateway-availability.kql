@@ -1,0 +1,5 @@
+let range = 30d;
+let svc = dynamic([]);
+// QRY-031 (SLO-001)
+AppAvailabilityResults | where TimeGenerated > ago(range) and Name == 'avail-gateway'
+| summarize good = countif(Success == true), valid = count() | extend sli = todouble(good) / valid

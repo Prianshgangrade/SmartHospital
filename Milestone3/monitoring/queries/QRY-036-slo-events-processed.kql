@@ -1,0 +1,6 @@
+let range = 7d;
+let svc = dynamic([]);
+// QRY-036 (SLO-006)
+AppMetrics | where TimeGenerated > ago(range) and Name in ('sh.events.consumed', 'sh.events.dead_lettered')
+| summarize good = sumif(Sum, Name == 'sh.events.consumed'), dead = sumif(Sum, Name == 'sh.events.dead_lettered')
+| extend valid = good + dead, sli = iff(good + dead == 0, 1.0, good / (good + dead))

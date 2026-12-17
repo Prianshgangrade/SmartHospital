@@ -1,0 +1,46 @@
+{
+  "id": "ALR-011",
+  "name": "suspicious-access",
+  "title": "Suspicious access",
+  "kind": "scheduled_query",
+  "severity": 2,
+  "window": "PT5M",
+  "frequency": "PT1M",
+  "runbook": "monitoring/runbook.md#alr-011-suspicious-access",
+  "description": "(a) > 10 access.denied per source_ip/user_role; (b) > 10 gateway 401 per client IP; (c) any after-hours audit access by receptionist, billing_officer or administrator (30 min window).",
+  "tags": {
+    "project": "smarthospital"
+  },
+  "action_group": "__ACTION_GROUP_ID__",
+  "rules": [
+    {
+      "suffix": "denied",
+      "scope": "__LAW_ID__",
+      "query": "AppTraces | where TimeGenerated > ago(5m) and Message == 'access.denied'\n| summarize n = count() by who = strcat(tostring(Properties.source_ip), '/', tostring(Properties.user_role))",
+      "operator": "GreaterThan",
+      "threshold": 10,
+      "aggregation": "Maximum",
+      "split_by": "who"
+    },
+    {
+      "suffix": "gw401",
+      "scope": "__LAW_ID__",
+      "query": "AppRequests | where TimeGenerated > ago(5m) and AppRoleName == '__APIM_ROLE__' and ResultCode == '401' | summarize n = count() by ClientIP",
+      "operator": "GreaterThan",
+      "threshold": 10,
+      "aggregation": "Maximum",
+      "split_by": "ClientIP"
+    },
+    {
+      "suffix": "afterhours",
+      "scope": "__LAW_ID__",
+      "query": "AppTraces | where TimeGenerated > ago(30m) and tostring(Properties.audit) =~ 'true' and tostring(Properties.after_hours) =~ 'true' and tostring(Properties.user_role) in ('receptionist', 'billing_officer', 'administrator')\n| summarize n = count() by role = tostring(Properties.user_role)",
+      "operator": "GreaterThan",
+      "threshold": 0,
+      "aggregation": "Maximum",
+      "split_by": "role",
+      "window": "PT30M",
+      "frequency": "PT5M"
+    }
+  ]
+}

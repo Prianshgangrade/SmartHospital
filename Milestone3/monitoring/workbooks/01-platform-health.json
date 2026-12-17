@@ -1,0 +1,438 @@
+{
+ "version": "Notebook/1.0",
+ "items": [
+  {
+   "type": 1,
+   "name": "title",
+   "content": {
+    "json": "**title Platform and Service Health**\n\nSmart Hospital Platform workbook. Template with __TOKENS__ replaced by monitoring/apply.py. Synthetic data only; no patient identifiers in any panel."
+   }
+  },
+  {
+   "type": 1,
+   "name": "corr-note",
+   "content": {
+    "json": "To follow one request use QRY-003 (monitoring/queries) with the correlation id (text parameter CorrelationId in the Logs blade)."
+   }
+  },
+  {
+   "type": 9,
+   "content": {
+    "version": "KqlParameterItem/1.0",
+    "parameters": [
+     {
+      "id": "p-time",
+      "version": "KqlParameterItem/1.0",
+      "name": "TimeRange",
+      "label": "Time range",
+      "type": 4,
+      "isRequired": true,
+      "value": {
+       "durationMs": 86400000
+      },
+      "typeSettings": {
+       "selectableValues": [
+        {
+         "durationMs": 3600000
+        },
+        {
+         "durationMs": 21600000
+        },
+        {
+         "durationMs": 86400000
+        },
+        {
+         "durationMs": 604800000
+        },
+        {
+         "durationMs": 2592000000
+        }
+       ],
+       "allowCustom": false
+      }
+     },
+     {
+      "id": "p-svc",
+      "version": "KqlParameterItem/1.0",
+      "name": "Service",
+      "label": "Service",
+      "type": 2,
+      "isRequired": false,
+      "multiSelect": true,
+      "quote": "'",
+      "delimiter": ",",
+      "selectAllValue": "",
+      "value": [
+       "value::all"
+      ],
+      "typeSettings": {
+       "additionalResourceOptions": [
+        "value::all"
+       ],
+       "showDefault": false
+      },
+      "jsonData": "[{\"value\": \"appointment-service\", \"label\": \"appointment-service\"}, {\"value\": \"identity-service\", \"label\": \"identity-service\"}, {\"value\": \"patient-service\", \"label\": \"patient-service\"}, {\"value\": \"doctor-staff-service\", \"label\": \"doctor-staff-service\"}, {\"value\": \"bed-ward-service\", \"label\": \"bed-ward-service\"}, {\"value\": \"emr-service\", \"label\": \"emr-service\"}, {\"value\": \"lab-service\", \"label\": \"lab-service\"}, {\"value\": \"pharmacy-service\", \"label\": \"pharmacy-service\"}, {\"value\": \"billing-service\", \"label\": \"billing-service\"}, {\"value\": \"notification-service\", \"label\": \"notification-service\"}, {\"value\": \"concierge-agent\", \"label\": \"concierge-agent\"}, {\"value\": \"triage-agent\", \"label\": \"triage-agent\"}, {\"value\": \"clinical-docs-agent\", \"label\": \"clinical-docs-agent\"}, {\"value\": \"lab-results-agent\", \"label\": \"lab-results-agent\"}, {\"value\": \"pharmacy-safety-agent\", \"label\": \"pharmacy-safety-agent\"}, {\"value\": \"billing-insurance-agent\", \"label\": \"billing-insurance-agent\"}, {\"value\": \"operations-agent\", \"label\": \"operations-agent\"}, {\"value\": \"appointment-mcp\", \"label\": \"appointment-mcp\"}, {\"value\": \"patient-lite-mcp\", \"label\": \"patient-lite-mcp\"}, {\"value\": \"emr-read-mcp\", \"label\": \"emr-read-mcp\"}, {\"value\": \"lab-mcp\", \"label\": \"lab-mcp\"}, {\"value\": \"pharmacy-mcp\", \"label\": \"pharmacy-mcp\"}, {\"value\": \"billing-mcp\", \"label\": \"billing-mcp\"}, {\"value\": \"operations-metrics-mcp\", \"label\": \"operations-metrics-mcp\"}, {\"value\": \"orchestrator\", \"label\": \"orchestrator\"}]"
+     },
+     {
+      "id": "p-bin",
+      "version": "KqlParameterItem/1.0",
+      "name": "Bin",
+      "label": "Bin (5m <= 6h, 1h <= 24h, else 1d)",
+      "type": 2,
+      "isRequired": true,
+      "value": "1h",
+      "jsonData": "[{\"value\": \"5m\", \"label\": \"5m\"}, {\"value\": \"1h\", \"label\": \"1h\"}, {\"value\": \"1d\", \"label\": \"1d\"}]"
+     }
+    ],
+    "style": "pills",
+    "queryType": 0
+   },
+   "name": "parameters"
+  },
+  {
+   "type": 10,
+   "name": "D1-P01-Replicas",
+   "content": {
+    "version": "MetricsItem/2.0",
+    "title": "D1-P01-Replicas Replicas and restarts per service",
+    "size": 1,
+    "chartType": 2,
+    "resourceType": "microsoft.app/containerapps",
+    "metricScope": 0,
+    "resourceParameter": "",
+    "resourceIds": [
+     "__RG_ID__"
+    ],
+    "timeContextFromParameter": "TimeRange",
+    "metrics": [
+     {
+      "namespace": "microsoft.app/containerapps",
+      "metric": "microsoft.app/containerapps-/Replicas",
+      "aggregation": 4
+     }
+    ],
+    "filters": [],
+    "gridSettings": {
+     "rowLimit": 10000
+    }
+   }
+  },
+  {
+   "type": 10,
+   "name": "D1-P01-RestartCount",
+   "content": {
+    "version": "MetricsItem/2.0",
+    "title": "D1-P01-RestartCount Replicas and restarts per service",
+    "size": 1,
+    "chartType": 2,
+    "resourceType": "microsoft.app/containerapps",
+    "metricScope": 0,
+    "resourceParameter": "",
+    "resourceIds": [
+     "__RG_ID__"
+    ],
+    "timeContextFromParameter": "TimeRange",
+    "metrics": [
+     {
+      "namespace": "microsoft.app/containerapps",
+      "metric": "microsoft.app/containerapps-/RestartCount",
+      "aggregation": 4
+     }
+    ],
+    "filters": [],
+    "gridSettings": {
+     "rowLimit": 10000
+    }
+   }
+  },
+  {
+   "type": 10,
+   "name": "D1-P02-UsageNanoCores",
+   "content": {
+    "version": "MetricsItem/2.0",
+    "title": "D1-P02-UsageNanoCores CPU and memory",
+    "size": 1,
+    "chartType": 2,
+    "resourceType": "microsoft.app/containerapps",
+    "metricScope": 0,
+    "resourceParameter": "",
+    "resourceIds": [
+     "__RG_ID__"
+    ],
+    "timeContextFromParameter": "TimeRange",
+    "metrics": [
+     {
+      "namespace": "microsoft.app/containerapps",
+      "metric": "microsoft.app/containerapps-/UsageNanoCores",
+      "aggregation": 4
+     }
+    ],
+    "filters": [],
+    "gridSettings": {
+     "rowLimit": 10000
+    }
+   }
+  },
+  {
+   "type": 10,
+   "name": "D1-P02-WorkingSetBytes",
+   "content": {
+    "version": "MetricsItem/2.0",
+    "title": "D1-P02-WorkingSetBytes CPU and memory",
+    "size": 1,
+    "chartType": 2,
+    "resourceType": "microsoft.app/containerapps",
+    "metricScope": 0,
+    "resourceParameter": "",
+    "resourceIds": [
+     "__RG_ID__"
+    ],
+    "timeContextFromParameter": "TimeRange",
+    "metrics": [
+     {
+      "namespace": "microsoft.app/containerapps",
+      "metric": "microsoft.app/containerapps-/WorkingSetBytes",
+      "aggregation": 4
+     }
+    ],
+    "filters": [],
+    "gridSettings": {
+     "rowLimit": 10000
+    }
+   }
+  },
+  {
+   "type": 3,
+   "name": "D1-P03",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppRequests\n| where TimeGenerated > ago(range) and (array_length(svc) == 0 or AppRoleName in (svc))\n| summarize total = count(), failed = countif(Success == false) by bin(TimeGenerated, 15m), AppRoleName\n| extend failure_rate = todouble(failed) / total\n| render timechart",
+    "size": 1,
+    "title": "D1-P03 Request rate, failure rate, p95 latency per service",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "timechart",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D1-P03b",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppRequests\n| where TimeGenerated > ago(range) and (array_length(svc) == 0 or AppRoleName in (svc))\n| summarize p95_ms = percentile(DurationMs, 95), calls = count() by AppRoleName, Name\n| top 15 by p95_ms desc",
+    "size": 1,
+    "title": "D1-P03b p95 latency by operation",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "table",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D1-P04",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppAvailabilityResults | where TimeGenerated > ago(range) and Name == 'avail-gateway'\n| summarize good = countif(Success == true), valid = count() | extend sli = todouble(good) / valid",
+    "size": 1,
+    "title": "D1-P04 Availability tests (SLO-001 series)",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "tiles",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 1,
+   "name": "D1-P05",
+   "content": {
+    "json": "**D1-P05 Application map**\n\nOpen the Application Insights Application map blade: __APPI_ID__ (link button in the deployed workbook)."
+   }
+  },
+  {
+   "type": 3,
+   "name": "D1-P06",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppRequests\n| where TimeGenerated > ago(range) and (array_length(svc) == 0 or AppRoleName in (svc))\n| extend revision = extract(@'^(.+?--[^-]+)', 1, AppRoleInstance)\n| summarize first_seen = min(TimeGenerated), last_seen = max(TimeGenerated), requests = count() by AppRoleName, revision\n| order by AppRoleName asc, first_seen desc",
+    "size": 1,
+    "title": "D1-P06 Deployment revision",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "table",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D1-P07-1",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppAvailabilityResults | where TimeGenerated > ago(range) and Name == 'avail-gateway'\n| summarize good = countif(Success == true), valid = count() | extend sli = todouble(good) / valid",
+    "size": 1,
+    "title": "D1-P07-1 SLO tile 1",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "tiles",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D1-P07-2",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppRequests | where TimeGenerated > ago(range) and AppRoleName == 'appointment-service' and Name == 'POST /v1/appointments'\n| summarize good = countif(DurationMs < 800), valid = count() | extend sli = todouble(good) / valid",
+    "size": 1,
+    "title": "D1-P07-2 SLO tile 2",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "tiles",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D1-P07-3",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppRequests | where TimeGenerated > ago(range) and AppRoleName == 'appointment-service' and Name == 'POST /v1/appointments'\n| summarize good = countif(toint(ResultCode) < 500), valid = count() | extend sli = todouble(good) / valid",
+    "size": 1,
+    "title": "D1-P07-3 SLO tile 3",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "tiles",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D1-P07-4",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppTraces | where TimeGenerated > ago(range) and Message in ('lab.result.entered', 'lab_result.copied')\n| extend rid = tostring(Properties.result_id)\n| summarize entered = min(iff(Message == 'lab.result.entered', TimeGenerated, datetime(null))), copied = min(iff(Message == 'lab_result.copied', TimeGenerated, datetime(null))) by rid\n| where isnotnull(entered)\n| summarize good = countif(isnotnull(copied) and datetime_diff('second', copied, entered) <= 60), valid = count() | extend sli = todouble(good) / valid",
+    "size": 1,
+    "title": "D1-P07-4 SLO tile 4",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "tiles",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D1-P07-5",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppTraces | where TimeGenerated > ago(range) and Message in ('critical_alert.detected', 'notification.delivered') and isnotempty(tostring(Properties.alert_id))\n| extend alert = tostring(Properties.alert_id)\n| summarize det = min(iff(Message == 'critical_alert.detected', TimeGenerated, datetime(null))), dlv = min(iff(Message == 'notification.delivered', TimeGenerated, datetime(null))) by alert\n| where isnotnull(det)\n| summarize good = countif(isnotnull(dlv) and datetime_diff('second', dlv, det) <= 60), valid = count() | extend sli = todouble(good) / valid",
+    "size": 1,
+    "title": "D1-P07-5 SLO tile 5",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "tiles",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D1-P07-6",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppMetrics | where TimeGenerated > ago(range) and Name in ('sh.events.consumed', 'sh.events.dead_lettered')\n| summarize good = sumif(Sum, Name == 'sh.events.consumed'), dead = sumif(Sum, Name == 'sh.events.dead_lettered')\n| extend valid = good + dead, sli = iff(good + dead == 0, 1.0, good / (good + dead))",
+    "size": 1,
+    "title": "D1-P07-6 SLO tile 6",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "tiles",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D1-P07-7",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppMetrics | where TimeGenerated > ago(range) and Name == 'sh.agent.runs'\n| summarize good = sumif(Sum, tostring(Properties.status) in ('ok', 'blocked')), valid = sum(Sum) | extend sli = iff(valid == 0, 1.0, good / valid)",
+    "size": 1,
+    "title": "D1-P07-7 SLO tile 7",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "tiles",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D1-P07-8",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\ndatatable(drill: string, detect_minutes: real, at: datetime)\n[\n  'DRL-001', 0.0, datetime(2026-01-01)\n]\n| summarize sli = max(detect_minutes), good = countif(detect_minutes <= 5), valid = count()",
+    "size": 1,
+    "title": "D1-P07-8 SLO tile 8",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "tiles",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D1-P07-9",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppTraces | where TimeGenerated > ago(range) and Message in ('critical_alert.detected', 'critical_alert.acknowledged')\n| extend alert = tostring(Properties.alert_id)\n| summarize det = min(iff(Message == 'critical_alert.detected', TimeGenerated, datetime(null))), ack = min(iff(Message == 'critical_alert.acknowledged', TimeGenerated, datetime(null))) by alert\n| where isnotnull(det)\n| summarize good = countif(isnotnull(ack) and datetime_diff('minute', ack, det) <= __CRITICAL_ACK_TARGET_MIN__), valid = count() | extend sli = todouble(good) / valid",
+    "size": 1,
+    "title": "D1-P07-9 SLO tile 9",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "tiles",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  }
+ ],
+ "isLocked": false,
+ "fallbackResourceIds": [
+  "__APPI_ID__"
+ ],
+ "$schema": "https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json"
+}

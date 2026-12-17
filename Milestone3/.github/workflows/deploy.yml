@@ -1,0 +1,195 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Component keys or 'all'"
+        required: true
+        default: all
+  push:
+    branches: [main, master]
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy-vm:
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify VM & Docker Hub secrets configured
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+        run: |
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$VM_HOST" ]; then
+            echo "DOCKERHUB_USERNAME or VM_HOST secret is empty; skipping VM deployment."
+            exit 0
+          fi
+          echo "READY=true" >> "$GITHUB_ENV"
+
+      - name: Set up Docker Buildx
+        if: env.READY == 'true'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        if: env.READY == 'true'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push component images to Docker Hub
+        if: env.READY == 'true'
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: |
+          SHA_SHORT="${GITHUB_SHA::7}"
+          echo "SHA_SHORT=$SHA_SHORT" >> "$GITHUB_ENV"
+          build_push() {
+            local name="$1" df="$2"
+            docker buildx build --file "$df" \
+              --cache-from "type=gha,scope=$name" \
+              --cache-to "type=gha,scope=$name,mode=max" \
+              --tag "${DOCKERHUB_USERNAME}/smarthospital-${name}:${SHA_SHORT}" \
+              --tag "${DOCKERHUB_USERNAME}/smarthospital-${name}:latest" \
+              --push .
+          }
+          build_push migrate docker/Dockerfile.migrate
+          for s in identity patient doctor_staff appointment emr lab pharmacy billing bed_ward notification; do
+            build_push "${s//_/-}-service" "services/$s/Dockerfile"
+          done
+          for m in appointment_mcp patient_lite_mcp emr_read_mcp lab_mcp pharmacy_mcp billing_mcp operations_metrics_mcp; do
+            build_push "${m//_/-}" "mcp_servers/$m/Dockerfile"
+          done
+          for a in concierge triage clinical_docs lab_results pharmacy_safety billing_insurance operations; do
+            build_push "${a//_/-}-agent" "agents/$a/Dockerfile"
+          done
+          build_push orchestrator agents/orchestrator/Dockerfile
+
+      - name: Scan pushed orchestrator image with Trivy
+        if: env.READY == 'true'
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: "${{ secrets.DOCKERHUB_USERNAME }}/smarthospital-orchestrator:${{ env.SHA_SHORT }}"
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
+
+      - name: Deploy containers onto VM over SSH
+        if: env.READY == 'true'
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_PASSWORD: ${{ secrets.VM_PASSWORD }}
+        run: |
+          sudo apt-get update && sudo apt-get install -y sshpass
+          bash scripts/deploy_vm.sh --tag="${SHA_SHORT}"
+
+  deploy-azure:
+    needs: ci
+    if: vars.AZ_ACR_NAME != ''
+    runs-on: ubuntu-latest
+    env:
+      AZURE_AUTH_MODE: ${{ vars.AZURE_AUTH_MODE || 'oidc' }}
+      AZ_SUBSCRIPTION_ID: ${{ vars.AZ_SUBSCRIPTION_ID }}
+      AZ_RESOURCE_GROUP: ${{ vars.AZ_RESOURCE_GROUP }}
+      AZ_LOCATION: ${{ vars.AZ_LOCATION }}
+      AZ_ACR_NAME: ${{ vars.AZ_ACR_NAME }}
+      AZ_CAE_NAME: ${{ vars.AZ_CAE_NAME }}
+      AZ_KEYVAULT_NAME: ${{ vars.AZ_KEYVAULT_NAME }}
+      AZ_APIM_NAME: ${{ vars.AZ_APIM_NAME }}
+      AZ_APP_PREFIX: ${{ vars.AZ_APP_PREFIX }}
+      AZ_IDENTITY_PREFIX: ${{ vars.AZ_IDENTITY_PREFIX }}
+      SEED_PASSWORD: ${{ secrets.SEED_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements/*.txt
+
+      - name: Azure Login (OIDC)
+        if: env.AZURE_AUTH_MODE == 'oidc'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZ_SUBSCRIPTION_ID }}
+
+      - name: Azure Login (Service Principal)
+        if: env.AZURE_AUTH_MODE == 'sp'
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Build changed images in ACR
+        id: changes
+        run: |
+          SHA_SHORT="${GITHUB_SHA::7}"
+          TARGET="${{ inputs.target || 'all' }}"
+          CHANGED="$(git diff --name-only HEAD~1 HEAD || true)"
+          if [ "$TARGET" = "all" ] || echo "$CHANGED" | grep -qE '^(common/|requirements/|events/|guardrails/|rag/)'; then
+            KEYS="all"
+          else
+            KEYS="$(echo "$CHANGED" | awk -F/ '/^(services|mcp_servers|agents)\//{print $2}' | sort -u | tr '\n' ' ')"
+            [ -n "$KEYS" ] || KEYS="all"
+          fi
+          echo "keys=$KEYS" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA_SHORT" >> "$GITHUB_OUTPUT"
+          az acr build -r "$AZ_ACR_NAME" -t "migrate:$SHA_SHORT" -f docker/Dockerfile.migrate .
+          ./scripts/deploy.sh build "$KEYS" --tag "$SHA_SHORT"
+
+      - name: Scan built images with Trivy
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: "${{ vars.AZ_ACR_NAME }}.azurecr.io/migrate:${{ steps.changes.outputs.sha }}"
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
+
+      - name: Run database migrations job
+        run: |
+          az containerapp job update -g "$AZ_RESOURCE_GROUP" -n migrate \
+            --image "${AZ_ACR_NAME}.azurecr.io/migrate:${{ steps.changes.outputs.sha }}" -o none
+          ./scripts/migrate.sh --azure
+
+      - name: Canary deploy new revisions
+        run: ./scripts/deploy.sh deploy ${{ steps.changes.outputs.keys }} --tag "${{ steps.changes.outputs.sha }}" --canary
+
+      - name: Run gateway smoke tests
+        env:
+          GATEWAY_URL: ${{ vars.GATEWAY_URL }}
+        run: |
+          pip install -r requirements/dev.txt
+          pytest -m e2e -k smoke --junitxml=reports/smoke-junit.xml
+
+      - name: Shift traffic to 100 percent
+        run: ./scripts/deploy.sh promote ${{ steps.changes.outputs.keys }} --tag "${{ steps.changes.outputs.sha }}"
+
+      - name: Rollback on failure
+        if: failure()
+        run: ./scripts/rollback.sh ${{ steps.changes.outputs.keys }}
+
+      - name: Upload deploy reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deploy-reports
+          path: reports/

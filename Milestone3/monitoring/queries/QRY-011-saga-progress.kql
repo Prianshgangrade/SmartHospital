@@ -1,0 +1,15 @@
+let range = 7d;
+let svc = dynamic([]);
+// QRY-011 saga-progress: admission-to-invoice stages per `c-adm-*` correlation id (D43); D4-P06. AppTraces.
+AppTraces
+| where TimeGenerated > ago(range) and tostring(Properties.correlation_id) startswith 'c-adm-'
+| extend cid = tostring(Properties.correlation_id), et = tostring(Properties.event_type), ag = tostring(Properties.agent)
+| extend stage = case(Message == 'patient.admitted', '1_admitted',
+    Message == 'event.consumed' and et == 'PatientAdmitted' and AppRoleName == 'billing-service', '2_ledger_opened',
+    Message == 'patient.discharged', '3_discharged',
+    Message == 'invoice.generated', '4_invoice',
+    Message == 'agent.run.completed' and ag == 'billing_insurance', '5_precheck_explained',
+    Message == 'notification.delivered', '6_patient_notified', '')
+| where stage != ''
+| summarize at = min(TimeGenerated) by cid, stage
+| evaluate pivot(stage, min(at))

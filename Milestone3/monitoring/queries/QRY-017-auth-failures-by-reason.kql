@@ -1,0 +1,6 @@
+let range = 24h;
+let svc = dynamic([]);
+// QRY-017 auth-failures-by-reason: `sh.auth.failures` by reason and service; D6-P01. AppMetrics.
+AppMetrics
+| where TimeGenerated > ago(range) and Name == 'sh.auth.failures'
+| summarize failures = sum(Sum) by reason = tostring(Properties.reason), service = tostring(Properties.service), bin(TimeGenerated, 1h)

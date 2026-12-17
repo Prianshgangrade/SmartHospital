@@ -1,0 +1,108 @@
+{
+  "appointment.search_slots": {
+    "items": [
+      {
+        "slot_id": "SL-5001",
+        "doctor_id": "D-1005",
+        "doctor_name": "Meera Iyer",
+        "department_id": "DEP-0002",
+        "department_name": "Dermatology",
+        "start": "2026-12-18T03:30:00Z",
+        "end": "2026-12-18T04:00:00Z"
+      },
+      {
+        "slot_id": "SL-5002",
+        "doctor_id": "D-1005",
+        "doctor_name": "Meera Iyer",
+        "department_id": "DEP-0002",
+        "department_name": "Dermatology",
+        "start": "2026-12-18T04:00:00Z",
+        "end": "2026-12-18T04:30:00Z"
+      }
+    ]
+  },
+  "appointment.list_appointments": {
+    "items": [
+      {
+        "appointment_id": "A-5001",
+        "doctor_name": "Meera Iyer",
+        "department_id": "DEP-0002",
+        "slot_start": "2026-12-19T04:00:00Z"
+      }
+    ]
+  },
+  "appointment.book_appointment": {"appointment_id": "A-5002", "status": "BOOKED"},
+  "appointment.reschedule": {"appointment_id": "A-5001", "status": "BOOKED"},
+  "appointment.cancel": {"appointment": {"appointment_id": "A-5001", "status": "CANCELLED"}},
+  "patient_lite.get_patient_contact": {"notifications_consent": true, "preferred_channel": "sms"},
+  "emr_read.get_vitals": {
+    "items": [
+      {"vitals_id": "V-1", "temperature_c": 37.0, "pulse_bpm": 78, "systolic_bp": 118, "diastolic_bp": 76, "spo2_pct": 98, "respiratory_rate": 16}
+    ]
+  },
+  "emr_read.get_allergies": {"items": []},
+  "emr_read.create_triage_note": {"note_id": "N-5001", "ai_generated": true},
+  "emr_read.get_encounter": {
+    "encounter_id": "E-5001",
+    "patient_id": "P-1001",
+    "type": "ipd",
+    "status": "open",
+    "chief_complaint": "Persistent fever",
+    "allergies": [{"allergy_id": "AL-1", "substance": "Penicillin", "drug_class": "PENICILLIN", "reaction": "rash", "severity": "SEVERE", "status": "active"}],
+    "diagnoses": [{"diagnosis_id": "DG-1", "type": "primary", "code": "J18.9", "label": "Fever"}],
+    "vitals": [{"vitals_id": "V-1", "temperature_c": 38.2, "pulse_bpm": 90, "systolic_bp": 120, "diastolic_bp": 80, "spo2_pct": 97, "respiratory_rate": 18, "recorded_at": "2026-12-17T08:00:00Z"}],
+    "notes": [{"note_id": "N-1", "kind": "progress", "text": "Observation ongoing.", "version": 1}]
+  },
+  "emr_read.get_orders": {"items": [{"order_id": "LO-5001", "tests": ["HGB", "WBC"], "priority": "routine", "status": "resulted"}]},
+  "emr_read.get_results": {"items": [{"order_id": "LO-5001", "results": [{"test_code": "HGB", "value": 10.5, "unit": "g/dL", "flag": "LOW"}]}]},
+  "emr_read.save_summary_draft": {"draft_id": "DR-5001", "status": "DRAFT"},
+  "lab.get_result": {
+    "order_id": "LO-5001",
+    "patient_id": "P-1001",
+    "results": [
+      {"test_code": "HGB", "test_name": "Haemoglobin", "value": 10.5, "unit": "g/dL", "ref_low": 12.0, "ref_high": 16.0, "flag": "LOW"},
+      {"test_code": "WBC", "test_name": "White Blood Cells", "value": 7.0, "unit": "10^9/L", "ref_low": 4.0, "ref_high": 11.0, "flag": "NORMAL"}
+    ]
+  },
+  "lab.get_reference_range": {"test_code": "HGB", "name": "Haemoglobin", "unit": "g/dL", "low": 12.0, "high": 16.0, "crit_low": 7.0, "crit_high": 20.0},
+  "lab.save_explanation_draft": {"order_id": "LO-5001", "status": "EXPLANATION_DRAFTED"},
+  "lab.notify_doctor": {"notification_id": "NTF-5001", "status": "DELIVERED", "already_sent": false},
+  "pharmacy.get_prescription": {
+    "prescription_id": "RX-5001",
+    "patient_id": "P-1001",
+    "items": [
+      {"drug_id": "DR-WARF", "drug_name": "Warfarin", "drug_class": "ANTICOAGULANT", "quantity": 7, "on_hand": 100},
+      {"drug_id": "DR-ASP", "drug_name": "Aspirin", "drug_class": "NSAID", "quantity": 7, "on_hand": 100}
+    ],
+    "warnings": [
+      {"type": "INTERACTION", "severity": "MAJOR", "drug_id": "DR-WARF", "other_drug_id": "DR-ASP", "code": "INTERACTION_MAJOR", "source_id": "kb-di-001"}
+    ]
+  },
+  "pharmacy.check_stock": {"drug_id": "DR-OMEP", "on_hand": 2, "requested": 10, "sufficient": false},
+  "billing.get_invoice": {
+    "invoice_id": "INV-5001",
+    "patient_id": "P-1015",
+    "type": "ipd",
+    "status": "issued",
+    "subtotal": "1500.00",
+    "total": "1500.00",
+    "paid_total": "0.00",
+    "balance": "1500.00",
+    "lines": [
+      {"line_no": 1, "charge_id": "CHG-1", "tariff_code": "BED-GENERAL", "description": "General ward bed", "category": "stay", "quantity": 1, "unit_price": "1500.00", "line_total": "1500.00"}
+    ]
+  },
+  "billing.get_charges": {"items": [{"charge_id": "CHG-1", "amount": "1500.00"}]},
+  "billing.precheck_claim": {
+    "precheck_id": "PC-5001",
+    "result": "issues_found",
+    "findings": [
+      {"code": "MISSING_DOCUMENT", "severity": "blocking", "message": "id_proof is missing", "doc_type": "id_proof"},
+      {"code": "MISSING_DOCUMENT", "severity": "blocking", "message": "discharge_summary is missing", "doc_type": "discharge_summary"}
+    ]
+  },
+  "operations_metrics.get_occupancy": {"occupancy_ratio": 0.65, "wards": [{"name": "ICU", "occupancy_ratio": 0.75, "occupied": 6, "total": 8}]},
+  "operations_metrics.get_waiting_times": {"overall": {"checked_in": 20, "waiting_now": 5, "avg_wait_min": 12.0, "p90_wait_min": 25.0, "no_show_rate": 0.1}, "no_show_risk": [{"department_id": "DEP-0001", "expected_no_shows": 2.0, "basis_rate": 0.1}]},
+  "operations_metrics.get_stock_alerts": {"items": [{"drug_id": "DR-LOW", "name": "Omeprazole", "on_hand": 18, "reorder_level": 20}], "total": 1},
+  "operations_metrics.query_metrics": {"name": "failure_rate", "window_minutes": 60, "rows": [{"dims": {"service": "appointment-service", "agent": "concierge", "status": "ok"}, "value": 0.01}]}
+}

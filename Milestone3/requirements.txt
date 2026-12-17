@@ -1,0 +1,37 @@
+# Runtime packages (context/01-architecture.md D3, D11, D12). No version pins here on purpose:
+# the first build stage resolves a compatible set, pins exact versions (==) and records them in
+# harness/progress.md under "Versions". Do not install from this file blindly in CI before that.
+# Web / data
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+sqlalchemy
+alembic
+psycopg[binary]
+httpx
+PyJWT[crypto]
+cryptography
+passlib[bcrypt]
+reportlab
+faker
+# Agents, MCP, A2A
+langchain
+langchain-openai
+langgraph
+langgraph-checkpoint-postgres
+mcp
+a2a-sdk
+openai
+# Azure
+azure-identity
+azure-servicebus
+azure-search-documents
+azure-storage-blob
+azure-keyvault-secrets
+azure-ai-projects
+azure-monitor-opentelemetry
+azure-monitor-query
+opentelemetry-api
+opentelemetry-sdk
+# Optional stretch track (experiments/maf): agent-framework

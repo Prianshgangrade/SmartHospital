@@ -1,0 +1,12 @@
+[
+ {"id":"RAG-01","question":"What are the OPD opening hours?","agent":"concierge","expected_source_id":"kb-faq-001"},
+ {"id":"RAG-02","question":"Which department should I visit for a skin rash?","agent":"concierge","expected_source_id":"kb-faq-002"},
+ {"id":"RAG-03","question":"How many times can I reschedule an appointment?","agent":"concierge","expected_source_id":"kb-faq-003"},
+ {"id":"RAG-04","question":"What are the visiting hours for the ICU?","agent":"concierge","expected_source_id":"kb-visit-001"},
+ {"id":"RAG-05","question":"What urgency level means same day care?","agent":"triage","expected_source_id":"kb-triage-001"},
+ {"id":"RAG-06","question":"Which critical vital signs need emergency care?","agent":"triage","expected_source_id":"kb-triage-002"},
+ {"id":"RAG-07","question":"Is there an interaction between warfarin and ibuprofen?","agent":"pharmacy_safety","expected_source_id":"kb-di-001"},
+ {"id":"RAG-08","question":"What documents are needed for an inpatient insurance claim?","agent":"billing_insurance","expected_source_id":"kb-tariff-003"},
+ {"id":"RAG-09","question":"What is the critical potassium value?","agent":"lab_results","expected_source_id":"kb-lab-002"},
+ {"id":"RAG-10","question":"How much does an ICU bed cost per day?","agent":"billing_insurance","expected_source_id":"kb-tariff-001"}
+]

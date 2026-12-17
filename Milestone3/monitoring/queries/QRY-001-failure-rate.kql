@@ -1,0 +1,8 @@
+let range = 24h;
+let svc = dynamic([]);
+// QRY-001 failure-rate: failure rate per service (ref 1); D1-P03. AppRequests.
+AppRequests
+| where TimeGenerated > ago(range) and (array_length(svc) == 0 or AppRoleName in (svc))
+| summarize total = count(), failed = countif(Success == false) by bin(TimeGenerated, 15m), AppRoleName
+| extend failure_rate = todouble(failed) / total
+| render timechart

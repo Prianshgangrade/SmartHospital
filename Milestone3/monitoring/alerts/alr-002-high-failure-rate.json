@@ -1,0 +1,26 @@
+{
+  "id": "ALR-002",
+  "name": "high-failure-rate",
+  "title": "High failure rate",
+  "kind": "scheduled_query",
+  "severity": 2,
+  "window": "PT5M",
+  "frequency": "PT1M",
+  "runbook": "monitoring/runbook.md#alr-002-high-failure-rate",
+  "description": "Failed requests (HTTP 5xx) > 5 percent on any AppRoleName with >= 20 requests.",
+  "tags": {
+    "project": "smarthospital"
+  },
+  "action_group": "__ACTION_GROUP_ID__",
+  "rules": [
+    {
+      "suffix": null,
+      "scope": "__LAW_ID__",
+      "query": "AppRequests | where TimeGenerated > ago(5m)\n| summarize total = count(), failed = countif(Success == false) by AppRoleName\n| where total >= 20 | extend failure_rate = todouble(failed) / total",
+      "operator": "GreaterThan",
+      "threshold": 0.05,
+      "aggregation": "Maximum",
+      "split_by": "AppRoleName"
+    }
+  ]
+}

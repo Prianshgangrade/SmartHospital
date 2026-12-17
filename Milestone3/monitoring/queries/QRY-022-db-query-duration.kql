@@ -1,0 +1,6 @@
+let range = 6h;
+let svc = dynamic([]);
+// QRY-022 db-query-duration: `db.query` duration per service; D2-P03. AppDependencies.
+AppDependencies
+| where TimeGenerated > ago(range) and Type has_any ('postgres', 'SQL') and (array_length(svc) == 0 or AppRoleName in (svc))
+| summarize p50 = percentile(DurationMs, 50), p95 = percentile(DurationMs, 95), calls = count() by AppRoleName, bin(TimeGenerated, 15m)

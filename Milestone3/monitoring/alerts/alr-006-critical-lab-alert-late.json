@@ -1,0 +1,26 @@
+{
+  "id": "ALR-006",
+  "name": "critical-lab-alert-late",
+  "title": "Critical lab alert not acknowledged in time",
+  "kind": "scheduled_query",
+  "severity": 1,
+  "window": "PT5M",
+  "frequency": "PT1M",
+  "runbook": "monitoring/runbook.md#alr-006-critical-lab-alert-late",
+  "description": "sh.lab.critical_alerts{status=late} sum > 0 (no acknowledgement after CRITICAL_ACK_TARGET_MIN).",
+  "tags": {
+    "project": "smarthospital"
+  },
+  "action_group": "__ACTION_GROUP_ID__",
+  "rules": [
+    {
+      "suffix": null,
+      "scope": "__LAW_ID__",
+      "query": "AppMetrics | where TimeGenerated > ago(5m) and Name == 'sh.lab.critical_alerts' and tostring(Properties.status) == 'late'\n| summarize late = sum(Sum)",
+      "operator": "GreaterThan",
+      "threshold": 0,
+      "aggregation": "Maximum",
+      "split_by": null
+    }
+  ]
+}

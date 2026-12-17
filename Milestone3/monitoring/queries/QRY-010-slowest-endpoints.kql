@@ -1,0 +1,8 @@
+let range = 6h;
+let svc = dynamic([]);
+// QRY-010 slowest-endpoints: p50/p95/p99 per endpoint, calls >= 5; D2-P01. AppRequests.
+AppRequests
+| where TimeGenerated > ago(range) and (array_length(svc) == 0 or AppRoleName in (svc))
+| summarize p50 = percentile(DurationMs, 50), p95 = percentile(DurationMs, 95), p99 = percentile(DurationMs, 99), calls = count() by AppRoleName, Name
+| where calls >= 5
+| top 20 by p95 desc

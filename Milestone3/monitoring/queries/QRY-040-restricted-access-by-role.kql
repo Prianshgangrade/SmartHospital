@@ -1,0 +1,6 @@
+let range = 24h;
+let svc = dynamic([]);
+// QRY-040 restricted-access-by-role: audit reads/writes by role and resource type; D6-P03. AppTraces.
+AppTraces
+| where TimeGenerated > ago(range) and tostring(Properties.audit) =~ 'true' and Message in ('audit.read', 'audit.write')
+| summarize n = count() by user_role = tostring(Properties.user_role), resource_type = tostring(Properties.resource_type), action = tostring(Properties.action), bin(TimeGenerated, 1h)

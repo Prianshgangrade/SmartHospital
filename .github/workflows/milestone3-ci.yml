@@ -1,0 +1,67 @@
+name: Milestone3 CI
+
+on:
+  pull_request:
+    paths:
+      - "Milestone3/**"
+      - ".github/workflows/milestone3-ci.yml"
+  push:
+    branches: [main, master]
+    paths:
+      - "Milestone3/**"
+      - ".github/workflows/milestone3-ci.yml"
+  workflow_dispatch:
+  workflow_call:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Milestone3
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: Milestone3/requirements/*.txt
+
+      - name: Install dev dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements/dev.txt
+
+      - name: Lint check (syntax, imports, bugs)
+        run: |
+          ruff check --select F,E9,W,I,UP017,UP035,UP037 .
+          ruff check --ignore E501 data/tests/ infra/foundry_setup.py scripts/compare_foundry.py scripts/compare_maf.py scripts/export_openapi.py scripts/purge_patient_memory.py scripts/set_env.py tests/
+
+      - name: Unit, contract, monitoring, and evaluation checks
+        env:
+          ENV_NAME: test
+          BUS_BACKEND: memory
+        run: |
+          mkdir -p reports
+          pytest -m "not azure and not e2e" --junitxml=reports/junit.xml
+          pytest monitoring/tests/ -q
+          python -m evaluation.tools.validate_sets
+          python -m evaluation.run_eval --set all --mode stubbed --report | tee reports/eval_logs.log
+          python tools/telemetry_privacy_check.py docs reports/eval_logs.log
+          python scripts/export_openapi.py --check
+
+      - name: Dependency audit and secret scan
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements/dev.txt --desc || true
+          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz | tar -xz -C /tmp gitleaks
+          /tmp/gitleaks detect --source . --no-git --exit-code 1
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: milestone3-ci-reports
+          path: |
+            Milestone3/reports/
+            Milestone3/evaluation/results/

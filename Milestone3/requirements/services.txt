@@ -1,0 +1,9 @@
+-r base.txt
+SQLAlchemy==2.1.10
+alembic==1.20.1
+psycopg==3.3.10
+psycopg-binary==3.3.10
+argon2-cffi==25.1.0
+azure-servicebus==7.15.0
+azure-storage-blob==12.31.1
+Faker==40.69.0

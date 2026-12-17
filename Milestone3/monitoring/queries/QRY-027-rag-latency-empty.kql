@@ -1,0 +1,7 @@
+let range = 24h;
+let svc = dynamic([]);
+// QRY-027 rag-latency-empty: `rag.retrieve` latency and empty-result rate; D5-P07. AppDependencies.
+AppDependencies
+| where TimeGenerated > ago(range) and Name == 'rag.retrieve'
+| summarize p95_ms = percentile(DurationMs, 95), calls = count(), empty = countif(toint(Properties.hits) == 0) by bin(TimeGenerated, 1h)
+| extend empty_rate = todouble(empty) / calls

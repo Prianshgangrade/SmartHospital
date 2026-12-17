@@ -1,0 +1,26 @@
+{
+  "id": "ALR-009",
+  "name": "llm-throttling",
+  "title": "LLM throttling",
+  "kind": "scheduled_query",
+  "severity": 3,
+  "window": "PT10M",
+  "frequency": "PT5M",
+  "runbook": "monitoring/runbook.md#alr-009-llm-throttling",
+  "description": "429 rate = sh.llm.errors{429} / llm.call spans > 0.10 with >= 20 calls.",
+  "tags": {
+    "project": "smarthospital"
+  },
+  "action_group": "__ACTION_GROUP_ID__",
+  "rules": [
+    {
+      "suffix": null,
+      "scope": "__LAW_ID__",
+      "query": "let e = toscalar(AppMetrics | where TimeGenerated > ago(10m) and Name == 'sh.llm.errors' and tostring(Properties.code) == '429' | summarize sum(Sum));\nAppDependencies | where TimeGenerated > ago(10m) and Name == 'llm.call'\n| summarize calls = count() | where calls >= 20 | extend rate_429 = coalesce(e, 0.0) / calls",
+      "operator": "GreaterThan",
+      "threshold": 0.1,
+      "aggregation": "Maximum",
+      "split_by": null
+    }
+  ]
+}

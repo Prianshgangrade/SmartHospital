@@ -1,0 +1,1093 @@
+# VM deployment stack pulling images published to Docker Hub (${DOCKERHUB_USERNAME}/smarthospital-<component>:${IMAGE_TAG:-latest}).
+services:
+  migrate:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-migrate:${IMAGE_TAG:-latest}
+    environment:
+      ENV_NAME: ${ENV_NAME:-local}
+      WORK_DIR: /app/.work
+      BUS_BACKEND: ${BUS_BACKEND:-local}
+      EVENT_BUS: ${EVENT_BUS:-local}
+    volumes:
+      - sh_work:/app/.work
+    restart: "no"
+
+  identity-service:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-identity-service:${IMAGE_TAG:-latest}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      SERVICE_NAME: identity-service
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      BUS_BACKEND: ${BUS_BACKEND:-local}
+      EVENT_BUS: ${EVENT_BUS:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    volumes:
+      - sh_work:/app/.work
+    ports:
+      - "8101:8000"
+    restart: unless-stopped
+
+  patient-service:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-patient-service:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: patient-service
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      BUS_BACKEND: ${BUS_BACKEND:-local}
+      EVENT_BUS: ${EVENT_BUS:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    volumes:
+      - sh_work:/app/.work
+    ports:
+      - "8102:8000"
+    restart: unless-stopped
+
+  doctor-staff-service:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-doctor-staff-service:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: doctor-staff-service
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      BUS_BACKEND: ${BUS_BACKEND:-local}
+      EVENT_BUS: ${EVENT_BUS:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    volumes:
+      - sh_work:/app/.work
+    ports:
+      - "8103:8000"
+    restart: unless-stopped
+
+  appointment-service:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-appointment-service:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: appointment-service
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      BUS_BACKEND: ${BUS_BACKEND:-local}
+      EVENT_BUS: ${EVENT_BUS:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    volumes:
+      - sh_work:/app/.work
+    ports:
+      - "8104:8000"
+    restart: unless-stopped
+
+  emr-service:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-emr-service:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: emr-service
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      BUS_BACKEND: ${BUS_BACKEND:-local}
+      EVENT_BUS: ${EVENT_BUS:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    volumes:
+      - sh_work:/app/.work
+    ports:
+      - "8105:8000"
+    restart: unless-stopped
+
+  lab-service:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-lab-service:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: lab-service
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      BUS_BACKEND: ${BUS_BACKEND:-local}
+      EVENT_BUS: ${EVENT_BUS:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    volumes:
+      - sh_work:/app/.work
+    ports:
+      - "8106:8000"
+    restart: unless-stopped
+
+  pharmacy-service:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-pharmacy-service:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: pharmacy-service
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      BUS_BACKEND: ${BUS_BACKEND:-local}
+      EVENT_BUS: ${EVENT_BUS:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    volumes:
+      - sh_work:/app/.work
+    ports:
+      - "8107:8000"
+    restart: unless-stopped
+
+  billing-service:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-billing-service:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: billing-service
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      BUS_BACKEND: ${BUS_BACKEND:-local}
+      EVENT_BUS: ${EVENT_BUS:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    volumes:
+      - sh_work:/app/.work
+    ports:
+      - "8108:8000"
+    restart: unless-stopped
+
+  bed-ward-service:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-bed-ward-service:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: bed-ward-service
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      BUS_BACKEND: ${BUS_BACKEND:-local}
+      EVENT_BUS: ${EVENT_BUS:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    volumes:
+      - sh_work:/app/.work
+    ports:
+      - "8109:8000"
+    restart: unless-stopped
+
+  notification-service:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-notification-service:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: notification-service
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      BUS_BACKEND: ${BUS_BACKEND:-local}
+      EVENT_BUS: ${EVENT_BUS:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    volumes:
+      - sh_work:/app/.work
+    ports:
+      - "8110:8000"
+    restart: unless-stopped
+
+  appointment-mcp:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-appointment-mcp:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: appointment-mcp
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    ports:
+      - "8201:8000"
+    restart: unless-stopped
+
+  patient-lite-mcp:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-patient-lite-mcp:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: patient-lite-mcp
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    ports:
+      - "8202:8000"
+    restart: unless-stopped
+
+  emr-read-mcp:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-emr-read-mcp:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: emr-read-mcp
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    ports:
+      - "8203:8000"
+    restart: unless-stopped
+
+  lab-mcp:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-lab-mcp:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: lab-mcp
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    ports:
+      - "8204:8000"
+    restart: unless-stopped
+
+  pharmacy-mcp:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-pharmacy-mcp:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: pharmacy-mcp
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    ports:
+      - "8205:8000"
+    restart: unless-stopped
+
+  billing-mcp:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-billing-mcp:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: billing-mcp
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    ports:
+      - "8206:8000"
+    restart: unless-stopped
+
+  operations-metrics-mcp:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-operations-metrics-mcp:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: operations-metrics-mcp
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    ports:
+      - "8207:8000"
+    restart: unless-stopped
+
+  concierge-agent:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-concierge-agent:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: concierge-agent
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      LLM_MODE: ${LLM_MODE:-fake}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    ports:
+      - "8301:8000"
+    restart: unless-stopped
+
+  triage-agent:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-triage-agent:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: triage-agent
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      LLM_MODE: ${LLM_MODE:-fake}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    ports:
+      - "8302:8000"
+    restart: unless-stopped
+
+  clinical-docs-agent:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-clinical-docs-agent:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: clinical-docs-agent
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      LLM_MODE: ${LLM_MODE:-fake}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    ports:
+      - "8303:8000"
+    restart: unless-stopped
+
+  lab-results-agent:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-lab-results-agent:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: lab-results-agent
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      LLM_MODE: ${LLM_MODE:-fake}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    ports:
+      - "8304:8000"
+    restart: unless-stopped
+
+  pharmacy-safety-agent:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-pharmacy-safety-agent:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: pharmacy-safety-agent
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      LLM_MODE: ${LLM_MODE:-fake}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    ports:
+      - "8305:8000"
+    restart: unless-stopped
+
+  billing-insurance-agent:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-billing-insurance-agent:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: billing-insurance-agent
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      LLM_MODE: ${LLM_MODE:-fake}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    ports:
+      - "8306:8000"
+    restart: unless-stopped
+
+  operations-agent:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-operations-agent:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: operations-agent
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      LLM_MODE: ${LLM_MODE:-fake}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    ports:
+      - "8307:8000"
+    restart: unless-stopped
+
+  orchestrator:
+    image: ${DOCKERHUB_USERNAME}/smarthospital-orchestrator:${IMAGE_TAG:-latest}
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: orchestrator
+      PORT: 8000
+      WORK_DIR: /app/.work
+      ENV_NAME: ${ENV_NAME:-local}
+      BUS_BACKEND: ${BUS_BACKEND:-local}
+      EVENT_BUS: ${EVENT_BUS:-local}
+      AGENT_MODE: ${AGENT_MODE:-a2a}
+      LLM_MODE: ${LLM_MODE:-fake}
+      ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
+      IDENTITY_URL: http://identity-service:8000
+      PATIENT_URL: http://patient-service:8000
+      DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+      APPOINTMENT_URL: http://appointment-service:8000
+      EMR_URL: http://emr-service:8000
+      LAB_URL: http://lab-service:8000
+      PHARMACY_URL: http://pharmacy-service:8000
+      BILLING_URL: http://billing-service:8000
+      BED_WARD_URL: http://bed-ward-service:8000
+      NOTIFICATION_URL: http://notification-service:8000
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+      MCP_APPOINTMENT_URL: http://appointment-mcp:8000/mcp
+      MCP_PATIENT_LITE_URL: http://patient-lite-mcp:8000/mcp
+      MCP_EMR_READ_URL: http://emr-read-mcp:8000/mcp
+      MCP_LAB_URL: http://lab-mcp:8000/mcp
+      MCP_PHARMACY_URL: http://pharmacy-mcp:8000/mcp
+      MCP_BILLING_URL: http://billing-mcp:8000/mcp
+      MCP_OPERATIONS_METRICS_URL: http://operations-metrics-mcp:8000/mcp
+      A2A_CONCIERGE_URL: http://concierge-agent:8000
+      A2A_TRIAGE_URL: http://triage-agent:8000
+      A2A_CLINICAL_DOCS_URL: http://clinical-docs-agent:8000
+      A2A_LAB_RESULTS_URL: http://lab-results-agent:8000
+      A2A_PHARMACY_SAFETY_URL: http://pharmacy-safety-agent:8000
+      A2A_BILLING_INSURANCE_URL: http://billing-insurance-agent:8000
+      A2A_OPERATIONS_URL: http://operations-agent:8000
+    volumes:
+      - sh_work:/app/.work
+    ports:
+      - "8300:8000"
+    restart: unless-stopped
+
+volumes:
+  sh_work:

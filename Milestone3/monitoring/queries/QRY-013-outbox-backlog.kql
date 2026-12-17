@@ -1,0 +1,6 @@
+let range = 6h;
+let svc = dynamic([]);
+// QRY-013 outbox-backlog: pending rows and oldest age per producer (X01, X02); D4-P05. AppMetrics.
+AppMetrics
+| where TimeGenerated > ago(range) and Name in ('sh.outbox.pending', 'sh.outbox.oldest_age_s')
+| summarize v = max(Sum / ItemCount) by Name, bin(TimeGenerated, 5m), service = tostring(Properties.service)

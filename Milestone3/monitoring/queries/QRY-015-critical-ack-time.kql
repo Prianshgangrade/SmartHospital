@@ -1,0 +1,10 @@
+let range = 7d;
+let svc = dynamic([]);
+// QRY-015 critical-ack-time: seconds from detection to acknowledgement per alert; D3-P05. AppTraces.
+AppTraces
+| where TimeGenerated > ago(range) and Message in ('critical_alert.detected', 'critical_alert.acknowledged')
+| extend alert = tostring(Properties.alert_id)
+| summarize det = min(iff(Message == 'critical_alert.detected', TimeGenerated, datetime(null))), ack = min(iff(Message == 'critical_alert.acknowledged', TimeGenerated, datetime(null))) by alert
+| where isnotnull(det) and isnotnull(ack)
+| extend ack_s = datetime_diff('second', ack, det)
+| summarize p50 = percentile(ack_s, 50), p95 = percentile(ack_s, 95), alerts = count()

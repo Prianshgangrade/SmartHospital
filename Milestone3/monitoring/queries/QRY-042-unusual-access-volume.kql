@@ -1,0 +1,10 @@
+let range = 7d;
+let svc = dynamic([]);
+// QRY-042 unusual-access-volume: hourly audit reads per role above 3x the 7-day hourly median (minimum base 5); D6-P05. AppTraces.
+let hourly = AppTraces
+| where TimeGenerated > ago(range) and tostring(Properties.audit) =~ 'true' and Message == 'audit.read'
+| summarize n = count() by user_role = tostring(Properties.user_role), h = bin(TimeGenerated, 1h);
+let base = hourly | summarize median_n = percentile(n, 50) by user_role;
+hourly | lookup base on user_role
+| where h > ago(24h) and n > 3 * max_of(median_n, 5)
+| project h, user_role, n, median_n

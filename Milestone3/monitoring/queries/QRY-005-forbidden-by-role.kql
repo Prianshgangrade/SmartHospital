@@ -1,0 +1,7 @@
+let range = 24h;
+let svc = dynamic([]);
+// QRY-005 forbidden-by-role: (ref 5); D6-P02. AppTraces.
+AppTraces
+| where Message == 'access.denied' and TimeGenerated > ago(range) and (array_length(svc) == 0 or AppRoleName in (svc))
+| summarize attempts = count() by user_role = tostring(Properties.user_role), AppRoleName
+| order by attempts desc

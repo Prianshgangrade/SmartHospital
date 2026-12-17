@@ -1,0 +1,7 @@
+let range = 7d;
+let svc = dynamic([]);
+// QRY-041 after-hours-access: restricted access outside working hours (`after_hours` set by the audit writer, 4.3); D6-P04. AppTraces.
+AppTraces
+| where TimeGenerated > ago(range) and tostring(Properties.audit) =~ 'true' and Message in ('audit.read', 'audit.write') and tostring(Properties.after_hours) =~ 'true'
+| where tostring(Properties.user_role) in ('receptionist', 'billing_officer', 'administrator')
+| summarize n = count() by user_role = tostring(Properties.user_role), resource_type = tostring(Properties.resource_type), AppRoleName, bin(TimeGenerated, 1h)

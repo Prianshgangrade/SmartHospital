@@ -1,0 +1,10 @@
+let range = 24h;
+let svc = dynamic([]);
+// QRY-012 approvals-waiting: approval tasks created and not yet decided/expired, per agent; D5-P04. AppTraces.
+AppTraces
+| where TimeGenerated > ago(range) and Message in ('approval.created', 'approval.decided', 'approval.expired')
+| extend task = tostring(Properties.task_id), agent = tostring(Properties.agent)
+| summarize created = min(iff(Message == 'approval.created', TimeGenerated, datetime(null))), closed = max(iff(Message != 'approval.created', TimeGenerated, datetime(null))) by task, agent
+| where isnull(closed)
+| extend waiting_min = datetime_diff('minute', now(), created)
+| summarize waiting = count(), oldest_min = max(waiting_min) by agent

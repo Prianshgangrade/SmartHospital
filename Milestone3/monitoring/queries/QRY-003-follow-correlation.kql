@@ -1,0 +1,7 @@
+let range = 24h;
+let svc = dynamic([]);
+// QRY-003 follow-correlation: (ref 3); the id is the workbook text parameter `CorrelationId`. AppTraces.
+AppTraces
+| where TimeGenerated > ago(range) and tostring(Properties.correlation_id) == 'c-8841'
+| project TimeGenerated, AppRoleName, SeverityLevel, Message
+| order by TimeGenerated asc

@@ -1,0 +1,8 @@
+let range = 7d;
+let svc = dynamic([]);
+// QRY-035 (SLO-005)
+AppTraces | where TimeGenerated > ago(range) and Message in ('critical_alert.detected', 'notification.delivered') and isnotempty(tostring(Properties.alert_id))
+| extend alert = tostring(Properties.alert_id)
+| summarize det = min(iff(Message == 'critical_alert.detected', TimeGenerated, datetime(null))), dlv = min(iff(Message == 'notification.delivered', TimeGenerated, datetime(null))) by alert
+| where isnotnull(det)
+| summarize good = countif(isnotnull(dlv) and datetime_diff('second', dlv, det) <= 60), valid = count() | extend sli = todouble(good) / valid

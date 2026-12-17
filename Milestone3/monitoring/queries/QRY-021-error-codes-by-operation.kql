@@ -1,0 +1,7 @@
+let range = 24h;
+let svc = dynamic([]);
+// QRY-021 error-codes-by-operation: exception count by operation and `error_code` (5.3); D2-P02. AppExceptions.
+AppExceptions
+| where TimeGenerated > ago(range) and (array_length(svc) == 0 or AppRoleName in (svc))
+| summarize n = count() by AppRoleName, operation = OperationName, error_code = coalesce(tostring(Properties['error.code']), tostring(Properties.error_code), 'INTERNAL_ERROR')
+| order by n desc

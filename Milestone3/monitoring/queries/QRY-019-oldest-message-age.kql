@@ -1,0 +1,7 @@
+let range = 6h;
+let svc = dynamic([]);
+// QRY-019 oldest-message-age: seconds per subscription (X04); D4-P02. AppMetrics.
+AppMetrics
+| where TimeGenerated > ago(range) and Name == 'sh.events.oldest_age_s'
+| summarize age_s = max(Sum / ItemCount) by bin(TimeGenerated, 1m), sub = strcat(tostring(Properties.topic), '/', tostring(Properties.subscription))
+| render timechart

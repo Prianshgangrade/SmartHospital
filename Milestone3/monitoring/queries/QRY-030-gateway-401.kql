@@ -1,0 +1,6 @@
+let range = 24h;
+let svc = dynamic([]);
+// QRY-030 gateway-401: gateway 401/413/429 by client address (forged or expired tokens never reach services); D6-P01. AppRequests (APIM role).
+AppRequests
+| where TimeGenerated > ago(range) and AppRoleName == '__APIM_ROLE__' and ResultCode in ('401', '413', '429')
+| summarize n = count() by ResultCode, client = ClientIP, bin(TimeGenerated, 5m)

@@ -1,0 +1,7 @@
+let range = 24h;
+let svc = dynamic([]);
+// QRY-043 audit-volume: audit-event volume per component; D6-P06. AppTraces.
+AppTraces
+| where TimeGenerated > ago(range) and tostring(Properties.audit) =~ 'true'
+| summarize n = count() by AppRoleName, bin(TimeGenerated, 1h)
+| render timechart

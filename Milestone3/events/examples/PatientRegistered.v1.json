@@ -1,0 +1,15 @@
+{
+  "event_id": "3f1d6a52-8c0e-4b7a-9d21-5a6e0c7b1f01",
+  "event_type": "PatientRegistered",
+  "event_version": 1,
+  "occurred_at": "2026-12-17T09:15:00Z",
+  "producer": "patient-service",
+  "correlation_id": "c-ex0001",
+  "traceparent": "00-8f2c4d1e9a7b4c3d8e5f6a7b8c9d0e91-3b7a9c1d5e2f4a60-01",
+  "patient_ref": "p_7f3a91c2e4b8",
+  "data": {
+    "patient_id": "P-1001",
+    "payer_type": "insured",
+    "consent_recorded": true
+  }
+}

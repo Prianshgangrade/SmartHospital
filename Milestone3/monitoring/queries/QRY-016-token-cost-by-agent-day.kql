@@ -1,0 +1,11 @@
+let range = 7d;
+let svc = dynamic([]);
+// QRY-016 token-cost-by-agent-day: tokens and estimated cost per agent per day (prices from env via tokens); D5-P05. AppMetrics.
+let price = datatable(kind: string, per1k: real) ['prompt', __PRICE_PROMPT_PER_1K__, 'completion', __PRICE_COMPLETION_PER_1K__, 'embedding', __PRICE_EMBED_PER_1K__];
+AppMetrics
+| where TimeGenerated > ago(range) and Name == 'sh.llm.tokens'
+| extend agent = tostring(Properties.agent), kind = tostring(Properties.kind)
+| summarize tokens = sum(Sum) by agent, kind, day = bin(TimeGenerated, 1d)
+| lookup price on kind
+| extend est_cost = tokens / 1000.0 * per1k
+| summarize tokens = sum(tokens), est_cost = sum(est_cost) by agent, day

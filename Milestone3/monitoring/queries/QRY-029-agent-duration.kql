@@ -1,0 +1,6 @@
+let range = 24h;
+let svc = dynamic([]);
+// QRY-029 agent-duration: agent duration p50/p95 from `agent.run` spans (metric histograms have no percentiles); D5-P02. AppDependencies.
+AppDependencies
+| where TimeGenerated > ago(range) and Name == 'agent.run'
+| summarize p50 = percentile(DurationMs, 50), p95 = percentile(DurationMs, 95), runs = count() by agent = tostring(Properties.agent), bin(TimeGenerated, 1h)

@@ -1,0 +1,242 @@
+{
+  "id": "ALR-007",
+  "name": "container-instability",
+  "title": "Container restarts",
+  "kind": "metric",
+  "severity": 2,
+  "window": "PT15M",
+  "frequency": "PT5M",
+  "runbook": "monitoring/runbook.md#alr-007-container-instability",
+  "description": "RestartCount total > 3 within 15 min, one rule per app (25 apps).",
+  "tags": {
+    "project": "smarthospital"
+  },
+  "action_group": "__ACTION_GROUP_ID__",
+  "rules": [
+    {
+      "suffix": "appointment-service",
+      "scope": "containerapp:appointment-service",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "identity-service",
+      "scope": "containerapp:identity-service",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "patient-service",
+      "scope": "containerapp:patient-service",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "doctor-staff-service",
+      "scope": "containerapp:doctor-staff-service",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "bed-ward-service",
+      "scope": "containerapp:bed-ward-service",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "emr-service",
+      "scope": "containerapp:emr-service",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "lab-service",
+      "scope": "containerapp:lab-service",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "pharmacy-service",
+      "scope": "containerapp:pharmacy-service",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "billing-service",
+      "scope": "containerapp:billing-service",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "notification-service",
+      "scope": "containerapp:notification-service",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "concierge-agent",
+      "scope": "containerapp:concierge-agent",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "triage-agent",
+      "scope": "containerapp:triage-agent",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "clinical-docs-agent",
+      "scope": "containerapp:clinical-docs-agent",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "lab-results-agent",
+      "scope": "containerapp:lab-results-agent",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "pharmacy-safety-agent",
+      "scope": "containerapp:pharmacy-safety-agent",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "billing-insurance-agent",
+      "scope": "containerapp:billing-insurance-agent",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "operations-agent",
+      "scope": "containerapp:operations-agent",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "appointment-mcp",
+      "scope": "containerapp:appointment-mcp",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "patient-lite-mcp",
+      "scope": "containerapp:patient-lite-mcp",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "emr-read-mcp",
+      "scope": "containerapp:emr-read-mcp",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "lab-mcp",
+      "scope": "containerapp:lab-mcp",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "pharmacy-mcp",
+      "scope": "containerapp:pharmacy-mcp",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "billing-mcp",
+      "scope": "containerapp:billing-mcp",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "operations-metrics-mcp",
+      "scope": "containerapp:operations-metrics-mcp",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    },
+    {
+      "suffix": "orchestrator",
+      "scope": "containerapp:orchestrator",
+      "metric": "RestartCount",
+      "operator": "GreaterThan",
+      "threshold": 3,
+      "aggregation": "Total",
+      "split_by": null
+    }
+  ]
+}

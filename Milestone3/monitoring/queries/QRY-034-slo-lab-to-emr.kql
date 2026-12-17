@@ -1,0 +1,8 @@
+let range = 7d;
+let svc = dynamic([]);
+// QRY-034 (SLO-004)
+AppTraces | where TimeGenerated > ago(range) and Message in ('lab.result.entered', 'lab_result.copied')
+| extend rid = tostring(Properties.result_id)
+| summarize entered = min(iff(Message == 'lab.result.entered', TimeGenerated, datetime(null))), copied = min(iff(Message == 'lab_result.copied', TimeGenerated, datetime(null))) by rid
+| where isnotnull(entered)
+| summarize good = countif(isnotnull(copied) and datetime_diff('second', copied, entered) <= 60), valid = count() | extend sli = todouble(good) / valid

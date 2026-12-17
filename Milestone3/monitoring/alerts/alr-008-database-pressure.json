@@ -1,0 +1,35 @@
+{
+  "id": "ALR-008",
+  "name": "database-pressure",
+  "title": "Database pressure",
+  "kind": "metric",
+  "severity": 3,
+  "window": "PT10M",
+  "frequency": "PT5M",
+  "runbook": "monitoring/runbook.md#alr-008-database-pressure",
+  "description": "PostgreSQL cpu_percent avg > 85, or active_connections avg > 80 percent of max_connections.",
+  "tags": {
+    "project": "smarthospital"
+  },
+  "action_group": "__ACTION_GROUP_ID__",
+  "rules": [
+    {
+      "suffix": "cpu",
+      "scope": "postgres:__PG_NAME__",
+      "metric": "cpu_percent",
+      "operator": "GreaterThan",
+      "threshold": 85,
+      "aggregation": "Average",
+      "split_by": null
+    },
+    {
+      "suffix": "conn",
+      "scope": "postgres:__PG_NAME__",
+      "metric": "active_connections",
+      "operator": "GreaterThan",
+      "threshold": "__PG_CONN_THRESHOLD__",
+      "aggregation": "Average",
+      "split_by": null
+    }
+  ]
+}

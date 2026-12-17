@@ -1,0 +1,2156 @@
+MILESTONE 3 | END-TO-END CASE STUDY
+
+Smart Hospital Platform
+
+Microservices, AI Agents, Monitoring and Observability on Microsoft
+Azure
+
+Participant case study and implementation guide: business scenario, requirements, architecture,
+agent design, observability, step-by-step build, test scenarios and assessment.
+
+Item           Details
+Document type  Milestone 3 case study and participant guide (hands-on capstone)
+Version        1.0
+Date           17 December 2026
+Prepared by    Beulix Solutions Private Limited
+Audience       Participants, trainers and reviewers
+Platform       Microsoft Azure: Container Apps, API Management, Service Bus, PostgreSQL, Azure
+               OpenAI, AI Search, Foundry Agent Service, Azure Monitor
+Data           Synthetic data only. The hospital, people and figures in this document are fictional.
+
+Important: This is a training exercise. The AI agents provide decision support to hospital staff and must never be
+used for real clinical decisions. Use only synthetic (made-up) patient data; do not load real patient information
+into any environment built for this milestone.
+                                                                                                                     Smart Hospital Platform | Milestone 3 Case Study
+
+Contents
+
+  1. Case Study Overview
+  2. Requirements
+  3. Solution Architecture
+  4. Microservices Design
+  5. AI Agent Design
+  6. Data, Security and Compliance
+  7. Monitoring and Observability Specification
+  8. End-to-End Scenarios
+  9. Implementation Guide: Phase 1 to Phase 18
+  10. Testing and Evaluation
+  11. Suggested Timeline
+  12. Deliverables and Assessment Rubric
+  13. Risks and Troubleshooting
+  14. Appendices: Repository Layout, Configuration, Glossary, References
+
+                                                               Beulix Solutions Private Limited | Page 2
+                                                 Smart Hospital Platform | Milestone 3 Case Study
+
+1. Case Study Overview
+
+1.1 The Client
+
+CityCare Multi-Specialty Hospital (fictional) is a 300-bed hospital with four outpatient blocks, a 24-hour
+emergency department, an in-house laboratory and pharmacy, and about 2,000 outpatient visits a day.
+The hospital has grown quickly. Its departments use separate, loosely connected tools, and the
+management team has asked a technology partner to build a Smart Hospital Platform that connects
+patients, doctors, laboratory, pharmacy, billing and operations in one reliable, observable and AI-
+assisted system.
+
+1.2 Business Challenges
+
+Challenge                                        Impact today
+Appointment booking is by phone and at the       Long queues, double bookings, 20 to 25 percent no-shows,
+counter                                          receptionists overloaded
+Patient records are spread across departments    Doctors repeat questions and tests; delays in treatment decisions
+Lab results are delivered manually               Delayed reports; critical values sometimes noticed late
+Prescriptions are checked by memory and          Risk of interactions, allergy conflicts and stock-outs at the pharmacy
+paper references
+Billing and insurance are prepared at discharge  Disputes, rejected claims, long discharge times
+No real-time view of operations                  Bed shortages and staffing gaps are discovered too late; IT problems
+                                                 are found by users, not by monitoring
+
+1.3 Vision and Objectives
+
+Build a cloud-native platform in which every hospital function is a small, independently deployable
+microservice, routine and knowledge-heavy tasks are assisted by AI agents, and the whole system is
+continuously watched through monitoring and observability.
+
+   • Deliver at least nine business microservices plus an identity service and API gateway, each owning
+       its data and communicating through APIs and events.
+
+   • Provide seven AI agents (plus an orchestrator) that assist patients and staff with booking, triage,
+       documentation, lab results, medication safety, billing and operations.
+
+   • Keep clinicians in control: every clinically sensitive agent action requires human approval and is
+       audited.
+
+   • Protect patient data by design: role-based access, encryption, audit trail, pseudonymised telemetry
+       and synthetic test data.
+
+   • Implement complete monitoring and observability: traces, metrics, structured logs, error tracking,
+       dashboards, alerts, service level objectives and a tested runbook.
+
+   • Containerise everything and deploy it on Azure with repeatable scripts and a CI/CD pipeline.
+
+1.4 Personas   Needs
+
+ Persona       Book, reschedule and cancel appointments; get reminders; view reports and bills; ask
+ Patient       hospital questions in plain language
+
+ Receptionist  Register patients, check them in, manage walk-ins and the doctor's schedule
+ Doctor
+               See the patient's history, record the consultation, order tests, prescribe, review AI-
+               drafted summaries
+
+                         Beulix Solutions Private Limited | Page 3
+                                                          Smart Hospital Platform | Milestone 3 Case Study
+
+Persona                          Needs
+Nurse                            Capture vitals, run triage, manage ward and bed status
+Lab technician                   Receive orders, enter results, flag critical values
+Pharmacist                       Verify prescriptions, check interactions and stock, dispense
+Billing officer                  Generate invoices, pre-check insurance claims, record payments
+Hospital administrator           Operations view: occupancy, waiting times, utilisation, costs
+Site reliability engineer (SRE)  Know the platform is healthy, find and fix incidents quickly, without access to patient
+                                 content
+
+1.5 Scope
+
+In scope                                                  Out of scope
+
+Web APIs and a simple web or console front end (a basic   Real patient data and real hospital integrations (HL7, FHIR
+UI or API client is sufficient)                           servers, PACS imaging)
+Nine business microservices, identity service and API     Medical-device integration
+gateway                                                   Payment gateway and real insurer connections (use a
+Event-driven integration with Azure Service Bus           mock)
+Seven AI agents plus an orchestrator using Azure OpenAI,  Clinical validation or regulatory certification of the AI
+RAG, MCP, A2A, memory and guardrails                      Native mobile apps
+Containerised deployment on Azure Container Apps
+Full monitoring and observability
+Synthetic data and automated tests
+
+1.6 Assumptions
+
+   • Participants work in teams. Each team owns the full platform; larger teams may assign services
+       and agents to members.
+
+   • Each service may be written in the team's preferred language. The examples use Python and
+       FastAPI; Java or .NET is acceptable if the standards in this document are followed.
+
+   • A shared Azure subscription with quotas for Azure OpenAI is provided; costs are monitored
+       (section 7.9).
+
+   • Public or synthetic clinical reference material is used for the agents' knowledge base.
+
+1.7 Success Criteria
+
+   • All five end-to-end scenarios in section 8 run on the deployed platform, with traces that show every
+       service and agent involved.
+
+   • No service shares a database with another; all cross-service data flows use APIs or events.
+   • Every agent action that affects a patient is audited; prescriptions, result release and clinical
+
+       summaries require human approval.
+   • Agents pass the safety test set (section 10.3): no diagnosis, correct escalation of emergency
+
+       symptoms, no disclosure of another patient's data.
+   • Six dashboards show live data; all alerts in section 7.7 fire during the incident drill and reach the
+
+       action group.
+   • Telemetry contains no patient names, contact details or free-text clinical notes.
+   • The platform is deployed from scripts and a CI/CD pipeline, and can be recreated in a new
+
+       resource group.
+
+                                 Beulix Solutions Private Limited | Page 4
+                                                             Smart Hospital Platform | Milestone 3 Case Study
+
+2. Requirements
+
+2.1 Functional Requirements by Service
+
+Each requirement is written as a user story with acceptance criteria that participants must demonstrate.
+
+ID     User story                                            Acceptance criteria
+PAT-1  As a receptionist, I register a patient with
+       demographics and consent                              Patient gets a unique patient id; duplicate check on
+PAT-2                                                        name, date of birth and phone; consent recorded;
+DOC-1  As a patient, I view and update my contact details    PatientRegistered event published
+APP-1
+APP-2  As an administrator, I manage doctors,                Only the patient and authorised staff can read or
+APP-3  departments and weekly availability                   change; every change is audited
+EMR-1  As a patient, I book an appointment with a doctor
+EMR-2  or department                                         Availability slots can be created, blocked and queried
+LAB-1  As a patient or receptionist, I reschedule or cancel  by department and date
+PHA-1
+BIL-1  As a receptionist, I check a patient in               Only free slots can be booked; no double booking
+BIL-2                                                        under concurrent requests; confirmation sent
+BED-1  As a doctor, I record an encounter with complaints,
+       vitals, diagnosis and plan                            Slot is released; waiting-list patient is offered the slot;
+NOT-1  As a doctor, I order lab tests and issue              events published
+IAM-1  prescriptions
+       As a lab technician, I enter results with reference   Check-in time stored; PatientCheckedIn event opens
+       ranges                                                an encounter
+       As a pharmacist, I verify and dispense
+       prescriptions                                         Notes saved with author and time; amendments keep
+       As a billing officer, I generate an itemised invoice  history; allergies shown prominently
+       from consultation, tests, medicines and stay
+       As a billing officer, I pre-check an insurance claim  LabOrdered and PrescriptionIssued events published;
+                                                             orders visible to lab and pharmacy
+       As a nurse, I admit, transfer and discharge patients
+       and track bed status                                  Out-of-range values flagged; critical values raise
+                                                             CriticalLabValueDetected within one minute
+       As a patient, I receive reminders and updates by
+       SMS or email (mock provider)                          Stock reduced on dispense; low-stock alert raised at
+       As any user, I sign in and receive only the           reorder level; dispense recorded
+       permissions of my role
+                                                             Charges are collected from events; invoice totals
+                                                             reconcile; PDF stored
+
+                                                             Missing documents and coding issues listed before
+                                                             submission
+
+                                                             A bed can belong to one patient at a time; occupancy
+                                                             updated; PatientAdmitted and PatientDischarged
+                                                             events published
+
+                                                             Reminders sent 24 hours and 2 hours before the visit;
+                                                             failures retried; delivery status stored
+
+                                                             Token-based access; forbidden calls return 403 and
+                                                             are audited
+
+2.2 Agent Requirements
+
+ID     User story                                            Acceptance criteria
+AG-1   As a patient, I book or reschedule by chatting in
+AG-2   plain language                                        Agent confirms details, books through the
+                                                             appointment tools, and reports the confirmed slot; no
+AG-3   As a nurse, I get a triage suggestion from symptom    booking without patient confirmation
+       intake
+                                                             Output is a suggested urgency level and department
+       As a doctor, I get a draft encounter summary and      with reasons; emergency red flags trigger immediate
+       discharge summary                                     escalation to a human and emergency advice; no
+                                                             diagnosis
+
+                                                             Draft uses only recorded data; doctor edits and
+                                                             approves before it is saved
+
+                        Beulix Solutions Private Limited | Page 5
+                                                            Smart Hospital Platform | Milestone 3 Case Study
+
+ID    User story                                            Acceptance criteria
+AG-4
+AG-5  As a doctor, I am alerted to abnormal and critical    Critical value alert within one minute; patient-facing
+AG-6  lab results                                           explanation is released only after doctor approval
+AG-7
+      As a pharmacist, I see interaction, allergy and dose  Warnings cite the knowledge-base source; pharmacist
+      warnings                                              approves or overrides with a reason
+
+      As a billing officer, I get claim pre-checks and      Findings list missing items; explanation matches
+      plain-language bill explanations                      invoice data exactly
+
+      As an administrator, I get a daily operations brief   Brief covers occupancy, waits, no-show risk and
+      and surge warnings                                    stock; every figure traces to a metric or query
+
+2.3 Non-Functional Requirements
+
+Area             Requirement (project targets)
+Performance
+Availability     Appointment search and booking API: p95 under 800 ms under the test load; agent chat first
+Scalability      response under 5 seconds (p95)
+Resilience
+Security         Gateway and booking path 99.5 percent during the test period; failure of one non-critical
+Privacy          service must not stop booking
+Observability
+Maintainability  Stateless services scale horizontally; scale rules defined for gateway, appointment and
+                 agent services
+
+                 Timeouts, retries with backoff, circuit breaker on outbound calls; events retried and dead-
+                 lettered; idempotent consumers
+
+                 Token-based authentication, role-based authorisation, secrets in Key Vault, managed
+                 identity, internal-only service ingress
+
+                 Patient data minimised; telemetry pseudonymised; audit trail for every read or write of a
+                 clinical record
+
+                 End-to-end tracing, structured logs, metrics, dashboards, alerts and SLOs as specified in
+                 section 7
+
+                 Independent deployability, versioned APIs, contract tests, infrastructure as code, README
+                 per service
+
+                 Beulix Solutions Private Limited | Page 6
+                          Smart Hospital Platform | Milestone 3 Case Study
+
+3. Solution Architecture
+
+3.1 Architecture Overview
+
+Clients reach the platform through an API gateway that validates tokens issued by the identity service.
+Business capabilities are delivered by independent microservices on Azure Container Apps, each with
+its own database. Services collaborate through REST calls for immediate answers and through Azure
+Service Bus events for everything that can happen asynchronously. An agent layer sits beside the
+services: agents use the services' capabilities as MCP tools, collaborate through A2A, retrieve guidance
+from an AI Search knowledge base and reason with Azure OpenAI. Every layer emits telemetry to Azure
+Monitor.
+
+                                              Figure 1: Smart Hospital Platform logical architecture
+
+3.2 Architecture Principles
+
+   • Database per service: a service's data is private; others use its API or events.
+   • Events for facts, APIs for questions: publish events when something happened; call APIs when
+
+       an answer is needed now.
+   • Design for failure: every remote call has a timeout, retry policy and fallback; consumers are
+
+       idempotent.
+   • Humans decide on clinical matters: agents suggest and draft; clinicians approve.
+   • Observability is a feature: each service ships with health checks, traces, metrics and structured
+
+       logs from its first commit.
+   • Least privilege everywhere: managed identities, role-based access, internal ingress.
+
+                                                               Beulix Solutions Private Limited | Page 7
+                                                                           Smart Hospital Platform | Milestone 3 Case Study
+
+3.3 Technology Stack
+
+Layer                 Technology                                           Purpose
+Services                                                                   REST APIs and business logic
+API gateway           Python 3.11 and FastAPI (or Java Spring Boot, or
+Identity              .NET), Pydantic, SQLAlchemy                          Routing, throttling, JWT validation, API
+Data                                                                       versions
+                      Azure API Management                                 Authentication and role-based access
+Messaging
+AI platform           Identity service issuing signed JWTs with roles      Transactional data, caching, documents
+Agent frameworks      (stretch: Microsoft Entra ID)                        and reports
+Containers and
+hosting               Azure Database for PostgreSQL Flexible Server        Domain events, retries, dead-letter
+Secrets and identity  (one database or schema per service), Redis          queues
+Observability         cache (optional), Blob Storage                       Reasoning, RAG, managed agent hosting
+DevOps
+                      Azure Service Bus topics and subscriptions           Agent building, orchestration, tools,
+                                                                           collaboration
+                      Azure OpenAI (chat and embedding deployments),       Packaging and serverless container
+                      Azure AI Search, Foundry Agent Service               hosting
+                                                                           Secretless access
+                      LangChain, LangGraph, MCP, A2A (optional             Traces, metrics, logs, dashboards,
+                      Microsoft Agent Framework)                           alerting
+                                                                           CI/CD, infrastructure as code, testing
+                      Docker, Azure Container Registry, Azure Container
+                      Apps
+
+                      Azure Key Vault, user-assigned managed identities
+
+                      OpenTelemetry, Application Insights, Log
+                      Analytics, Azure Workbooks, Azure Monitor alerts
+
+                      GitHub, GitHub Actions, Bicep or Terraform, pytest,
+                      k6 or Locust
+
+3.4 Communication Patterns
+
+Pattern                          When to use                               Example
+Synchronous REST through the                                               Search free slots; book an appointment
+gateway                          The user waits for the answer
+Service-to-service REST                                                    Appointment Service checks a doctor's
+(internal)                       A service needs an immediate answer       availability
+Asynchronous event (publish and  from another                              LabResultReady updates EMR and
+subscribe)                                                                 notifies the doctor
+Outbox pattern                   Something happened and others may         Save appointment and event in one
+                                 react                                     transaction, a relay publishes it
+Saga (choreography)                                                        Admission to discharge to invoice
+                                 Publish an event reliably after a
+MCP tool call                    database change                           Concierge Agent calls book_appointment
+
+A2A task                         A business process spans services         Orchestrator hands a lab alert to the Lab
+                                 without distributed transactions          Results Agent
+
+                                 An agent needs to read or change
+                                 data through a governed interface
+
+                                 One agent delegates to another agent
+
+                                 Beulix Solutions Private Limited | Page 8
+                                                        Smart Hospital Platform | Milestone 3 Case Study
+
+4. Microservices Design
+
+4.1 Service Catalogue
+
+Service           Responsibility                        Owns (data)                 Key APIs
+Identity and                                            Users, roles, audit of
+Access            Sign-in, token issue, roles and       access                      POST /auth/login, GET
+Patient           permissions, access audit             Patients, consents,         /auth/me, GET /roles
+                                                        contacts
+Doctor and Staff  Registration, demographics,           Doctors, departments,       POST /patients, GET
+                  consent, patient search               slots                       /patients/{id}, PUT /patients/{id}
+Appointment                                             Appointments, waiting list
+                  Doctors, departments, schedules                                   GET /doctors, GET
+                  and availability                      Encounters, notes,          /doctors/{id}/slots, POST /slots
+                                                        orders, prescriptions
+                  Booking, rescheduling,                                            POST /appointments, PUT
+                  cancellation, check-in, waiting list  Orders, results, reference  /appointments/{id}, POST
+                                                        ranges                      /appointments/{id}/checkin
+Clinical Records  Encounters, vitals, notes,
+(EMR)             diagnoses, allergies, orders,                                     POST /encounters, POST
+                  prescriptions                                                     /encounters/{id}/orders, POST
+Lab                                                                                 /prescriptions
+                  Lab orders, sample tracking,
+Pharmacy and      results, reference ranges, critical                               GET /lab/orders, POST
+Inventory         values                                                            /lab/orders/{id}/results
+Billing and
+Insurance         Prescription verification,            Drugs, stock, dispenses     GET /pharmacy/queue, POST
+                  dispensing, stock, reorder levels                                 /dispense, GET /stock
+                                                        Charges, invoices,
+                  Charges, invoices, payments,          payments, claims            GET /invoices/{id}, POST
+                  claim pre-check (mock insurer)                                    /invoices, POST
+                                                        Wards, beds, admissions     /claims/precheck
+Bed and Ward      Wards, beds, admission, transfer,
+                  discharge, occupancy                  Templates, notifications,   POST /admissions, PUT
+                                                        delivery status             /beds/{id}, POST
+Notification      Templates, scheduling and                                         /admissions/{id}/discharge
+                  sending reminders and alerts
+                  (mock SMS and email)                                              POST /notifications, GET
+                                                                                    /notifications/{id}
+
+4.2 Event Catalogue
+
+Events are facts that already happened, named in the past tense. Every event uses a common envelope
+(section 4.3).
+
+Event                     Producer              Consumers                           Key fields
+PatientRegistered         Patient                                                   patient_id
+AppointmentBooked /       Appointment           Billing, EMR, Notification          appointment_id, patient_id,
+Rescheduled / Cancelled                                                             doctor_id, slot
+PatientCheckedIn          Appointment           Notification, Doctor and Staff,     appointment_id, time
+                                                Operations Agent
+LabOrdered                EMR                                                       order_id, tests
+LabResultReady            Lab                   EMR (opens encounter),              order_id, result_ref,
+                                                Operations Agent                    abnormal
+CriticalLabValueDetected  Lab                                                       order_id, test, value
+PrescriptionIssued        EMR                   Lab                                 prescription_id, items
+
+MedicationDispensed       Pharmacy              EMR, Notification, Lab Results      prescription_id, items
+StockBelowReorderLevel    Pharmacy              Agent                               drug_id, level
+
+                                                Notification, Lab Results Agent
+
+                                                Pharmacy, Pharmacy Safety
+                                                Agent
+
+                                                Billing, EMR
+
+                                                Notification, Operations Agent
+
+                          Beulix Solutions Private Limited | Page 9
+                                              Smart Hospital Platform | Milestone 3 Case Study
+
+Event                           Producer      Consumers                        Key fields
+EncounterClosed                 EMR                                            encounter_id, services
+                                Bed and Ward  Billing, Clinical Documentation  admission_id, bed_id
+PatientAdmitted /               Billing       Agent                            invoice_id, amount
+PatientDischarged
+InvoiceGenerated /                            Billing, EMR, Notification,
+PaymentReceived                               Operations Agent
+
+                                              Notification
+
+4.3 Event Envelope and Reliability Rules
+
+{
+
+   "event_id": "f3b1...c2",            // unique, used for idempotency
+
+   "event_type": "AppointmentBooked",
+
+   "event_version": 1,
+
+   "occurred_at": "2026-12-17T09:14:22Z",
+
+   "producer": "appointment-service",
+
+   "correlation_id": "c-8841",         // follows the business flow
+
+   "traceparent": "00-<trace-id>-<span-id>-01", // W3C trace context
+
+   "patient_ref": "p_7f3a91",          // pseudonymous reference, not a name
+
+   "data": { "appointment_id": "A-1021", "doctor_id": "D-17", "slot": "2026-12-18T10:30" }
+
+}
+
+   • Outbox pattern: the producing service writes the event to an outbox table in the same database
+      transaction as the business change; a relay publishes unsent rows to Service Bus and marks them
+      sent.
+
+   • Idempotent consumers: consumers store processed event_id values and ignore duplicates,
+      because delivery is at least once.
+
+   • Retries and dead-lettering: transient failures are retried with backoff; after the maximum delivery
+      count the message moves to the dead-letter queue, raises an alert, and is reviewed and replayed.
+
+   • Versioning: add fields without breaking consumers; introduce event_version for breaking
+      changes.
+
+   • No clinical free text in events: carry identifiers and references, not notes or names.
+
+4.4 Service Standards (Every Service Must)
+
+Standard            Requirement
+API
+Health              Versioned REST (/v1), OpenAPI documentation, consistent error format with error code and
+Auth                correlation id, input validation, pagination
+Data
+Resilience          /health (liveness) and /ready (dependencies: database, Service Bus, Key Vault) endpoints used as
+Telemetry           container probes
+Container
+Quality             Validate the JWT from the gateway; enforce role and patient-scope checks inside the service
+                    (defence in depth)
+
+                    Own database or schema; migrations scripted (for example Alembic); no cross-service joins
+
+                    Timeouts on every outbound call; retry with backoff for idempotent calls; circuit breaker for
+                    repeated failures
+
+                    OpenTelemetry traces, custom metrics, structured JSON logs with correlation id; no personal data
+                    in telemetry
+
+                    Small image, non-root user, pinned dependencies, no secrets, health check
+
+                    Unit tests, contract tests for its API and events, README with run instructions
+
+                                Beulix Solutions Private Limited | Page 10
+                                                                       Smart Hospital Platform | Milestone 3 Case Study
+
+5. AI Agent Design
+
+5.1 Agent Overview
+
+Seven specialised agents and an orchestrator work with the microservices. Each agent has a narrow
+role, a defined set of tools, and an autonomy level that states how much it may do without a human.
+
+Level                  Meaning                                         Examples
+L1: Suggest            Agent proposes; a human decides and acts
+                                                                       Triage suggestion, interaction warning,
+L2: Act with           Agent prepares the action; a human approves     operations brief
+approval               before it takes effect
+                                                                       Draft discharge summary, release of a result
+L3: Act within rules   Agent acts on its own inside strict limits and  explanation, claim submission
+                       audit
+                                                                       Booking a free slot at a patient's confirmed
+                                                                       request, sending reminders, critical-value alert
+                                                                       to the doctor
+
+Agent                  Purpose                           Tools (MCP) and knowledge (RAG)          Autonomy and
+Orchestrator Agent                                                                                approval
+                       Receives requests, selects the    A2A client; approval queue; memory
+Appointment            right agent, manages state,       store                                    Routes only; never
+Concierge Agent        retries and human approvals                                                changes clinical data
+                       (LangGraph)
+Triage Assistant       Books, reschedules and            Tools: search_slots,                     L3 for booking after
+Agent                  cancels through conversation;     book_appointment, reschedule,            explicit patient
+Clinical               answers hospital FAQs             cancel, get_patient_contact. RAG:        confirmation
+Documentation                                            visiting hours, departments,
+Agent                  Collects symptoms, suggests       insurance and policy documents           L1; emergency red
+Lab Results Agent      urgency and department,                                                    flags escalate to a
+                       detects emergency red flags       Tools: get_vitals, get_allergies,        nurse at once
+Pharmacy Safety        Drafts encounter and              create_triage_note. RAG: triage
+Agent                  discharge summaries from          protocol (synthetic or public)           L2; doctor edits and
+                       recorded data                                                              approves
+Billing and Insurance  Flags abnormal results, alerts    Tools: get_encounter, get_orders,
+Agent                  critical values, drafts patient-  get_results, save_summary_draft
+Operations Agent       friendly explanations
+                                                         Tools: get_result,                       Critical alert L3;
+                       Checks interactions, allergies,   get_reference_range, notify_doctor,      patient explanation
+                       dose ranges and stock             save_explanation_draft. RAG: lab         L2 (doctor releases)
+                                                         reference guidance
+                       Pre-checks claims, explains                                                L1; pharmacist
+                       bills, flags anomalies            Tools: get_prescription, get_allergies,  approves or overrides
+                                                         check_stock. RAG: drug interaction       with reason
+                       Daily brief, occupancy and no-    and dosage reference (synthetic or
+                       show risk, surge warnings         public)                                  L2; officer approves
+                                                                                                  submission
+                                                         Tools: get_invoice, get_charges,
+                                                         precheck_claim. RAG: tariff and          L1; advisory only
+                                                         claim rules
+
+                                                         Tools: query_metrics,
+                                                         get_occupancy, get_waiting_times,
+                                                         get_stock_alerts
+
+5.2 Agent Patterns Used
+
+Concept                How it is used
+LangChain              Model, prompt, tool and structured-output building blocks in every agent
+
+                         Beulix Solutions Private Limited | Page 11
+Concept                                                                                          Smart Hospital Platform | Milestone 3 Case Study
+LangGraph
+MCP                 How it is used
+A2A
+RAG                 Orchestrator and multi-step flows (triage flow, discharge flow) with conditional edges, retries,
+Memory              checkpointing and human approval interrupts
+Agent chains
+Agent as a service  Each microservice exposes a curated set of tools (read-only and write) as an MCP server;
+                    agents never call databases directly
+
+                    Agents run as separate services and delegate tasks to each other through A2A (for example
+                    Orchestrator to Lab Results Agent)
+
+                    Azure AI Search index of hospital policies, FAQs, triage protocol, drug and lab reference
+                    material (synthetic or public), with source citations
+
+                    Short-term: conversation and workflow state (LangGraph checkpoints). Long-term: only non-
+                    clinical preferences with consent (language, reminder channel) and approved summaries
+
+                    Sequential chain for discharge: Clinical Documentation, then Billing, then Notification; parallel
+                    fan-out for the operations brief
+
+                    One agent (for example the Billing and Insurance Agent or the Lab Results Agent) is hosted in
+                    Foundry Agent Service and called by the orchestrator; optional Microsoft Agent Framework
+                    track
+
+5.3 Clinical Safety and Guardrails
+
+Risk                                   Guardrail
+Agent gives a diagnosis or
+treatment advice                       System prompts forbid diagnosis; output filter checks for diagnostic language;
+Emergency symptoms are missed          triage output limited to urgency and department with a standard disclaimer
+
+Patient data exposed to the wrong      Rule-based red-flag check runs before and in addition to the model (for example
+person                                 severe chest pain, breathing difficulty, stroke signs); match immediately
+Personal data sent to the model        escalates to a nurse and shows emergency guidance
+unnecessarily
+Hallucinated facts in summaries        Agent tools enforce the caller's identity and role; patient-scope check on every
+                                       call; agent never receives data the user could not see
+Prompt injection through patient text
+or documents                           Minimise and mask: send only the fields required; replace names and contacts
+Unsafe actions                         with references; Azure OpenAI used inside the organisation's tenant
+
+Over-reliance on AI                    Summaries built only from retrieved records; each statement carries a source
+                                       reference; doctor approval required
+
+                                       Treat all free text as data, not instructions; tool permissions fixed by role, not by
+                                       prompt; deterministic checks for actions
+
+                                       Allow-list of tools per agent; write tools require approval or strict validation; rate
+                                       limits; full audit
+
+                                       Every output labelled as AI-generated; clinician sign-off recorded; periodic
+                                       sampling of agent outputs for review
+
+ Design rule: The model may suggest, summarise and explain. Code and people make the decisions that
+ matter: rules decide emergencies, clinicians approve clinical content, and services validate every write.
+
+5.4 Agent Interaction Flow
+
+  1. The user message reaches the Orchestrator through the gateway with the user's token.
+  2. The Orchestrator runs input guardrails (identity, role, red-flag rules, injection screening) and selects
+
+       the agent.
+  3. The agent plans, retrieves knowledge from AI Search where needed, and calls MCP tools with the
+
+       user's identity.
+  4. Output guardrails check the answer (no diagnosis, no leakage, grounded in sources).
+  5. If the action requires approval, the Orchestrator pauses the workflow and places a task in the
+
+       approval queue for the right role.
+
+                                                               Beulix Solutions Private Limited | Page 12
+                                                                                                                  Smart Hospital Platform | Milestone 3 Case Study
+
+6. After approval, the action is carried out through the service API, an audit record is written, and the
+     user is informed.
+
+7. Every step is traced with the correlation id and recorded in the agent metrics.
+
+                                                           Beulix Solutions Private Limited | Page 13
+                                                                          Smart Hospital Platform | Milestone 3 Case Study
+
+6. Data, Security and Compliance
+
+6.1 Data Classification
+
+Class                        Examples                                  Handling
+Restricted (PHI)                                                       Role-based access, encryption at rest and in
+                             Diagnoses, notes, lab results,            transit, audit every access, never in logs or
+                             prescriptions, allergies                  metrics
+                                                                       Access on need, masked in UI where possible,
+Confidential (PII)           Name, phone, address, date of birth,      pseudonymised in events and telemetry
+Internal                     insurance id                              Authenticated staff access
+Public
+                             Appointment counts, stock levels, system  Open to patients and agents
+                             metrics
+
+                             Department list, visiting hours, FAQs
+
+6.2 Role-Based Access
+
+R = read, W = write, O = own records only, A = approve, - = no access. Services enforce this matrix, not
+only the gateway.
+
+Role                Patient  Appointments  EMR               Lab       Pharmacy   Billing  Beds  Telemetry
+Patient             R/W (O)  R/W (O)                                   -          R (O)    -     -
+                                           R summary         R
+                                           (O)               released
+                                                             (O)
+Receptionist R/W             R/W           -                           -          -        R     -
+                                                             -
+Doctor              R        R             R/W/A                       R,         -        R     -
+                                                             R, order
+
+                                                                       prescribe
+
+Nurse               R        R             R/W (vitals) R              R          -        R/W -
+Lab technician
+Pharmacist          R        -             -                 R/W       -          -        -     -
+Billing officer     minimal
+Administrator                -             R                 -         R/W/A      -        -     -
+                    R
+                    minimal                prescriptions
+
+                    R        R             -                 -         -          R/W/A    -     -
+                    minimal
+                             R             -                 -         R          R        R/W R
+                    R                                                                                 aggregates
+
+SRE                 -        -             -                 -         -          -        -     R (no
+
+                                                                                                 patient
+
+                                                                                                 content)
+
+6.3 Security Controls
+
+Area                   Control
+Authentication
+                       JWT with short lifetime, signed by the identity service; validated at the gateway and in each
+Authorisation          service
+Network
+                       Role checks plus patient-scope checks; deny by default; 403 events audited
+Secrets
+                       Only the gateway has external ingress; services and agents use internal ingress; private
+                       endpoints for data services as a stretch
+
+                       Key Vault with managed identity; no secrets in code, images, environment files in Git or logs
+
+                                  Beulix Solutions Private Limited | Page 14
+                       Smart Hospital Platform | Milestone 3 Case Study
+
+Area                   Control
+Encryption
+                       TLS for all traffic; encryption at rest for databases and storage; sensitive fields (for example
+Audit                  insurance id) encrypted at field level as a stretch
+
+Input safety           Append-only audit record for every read and write of restricted data: who, what, when, why (role
+Supply chain           and purpose), from where
+AI-specific
+Privacy and retention  Validation of every input; parameterised queries; file-type and size checks for uploads
+
+                       Pinned dependencies; image scanning in CI; no unnecessary packages in images
+
+                       Guardrails in section 5.3; prompt and output filters; model access only through managed identity
+
+                       Synthetic data in all environments; consent stored; retention periods documented; deletion
+                       procedure described (design note)
+
+Regulatory awareness: Real hospital systems must follow the data protection and health-information laws that
+apply to them (for example India's Digital Personal Data Protection Act, and HIPAA or GDPR where relevant). In
+this milestone, participants document in their design note how each control above supports such requirements;
+no real regulatory compliance is claimed.
+
+                       Beulix Solutions Private Limited | Page 15
+                                   Smart Hospital Platform | Milestone 3 Case Study
+
+7. Monitoring and Observability Specification
+
+A hospital platform must be watched continuously: a slow booking API, a stuck event queue or a silent
+agent failure affects real people. This section defines what participants must measure, log, trace,
+display and alert on.
+
+7.1 Principles
+
+   • Three signals, one story: metrics show something is wrong, traces show where, logs explain
+       why; all share the correlation id and trace id.
+
+   • Instrument from the first commit: every service and agent ships with telemetry, health checks
+       and structured logs.
+
+   • Technical and clinical-operations views: watch latency and errors, and also waiting time, lab
+       turnaround, occupancy and no-show rate.
+
+   • Watch the events and the AI: queue depth, dead-letter counts, token use, guardrail blocks and
+       approval delays are first-class signals.
+
+   • Alert on user impact and attach a runbook to every alert.
+   • Protect patients: telemetry is pseudonymised and contains no names, contact details or clinical
+
+       text.
+
+7.2 Observability Layers
+
+Layer                What to watch                                                  Source
+Platform                                                                            Azure Monitor metrics, Container
+API and services     Replicas, restarts, CPU, memory, scale events, ingress         Apps system logs
+Data stores          status codes, image pull errors                                Application Insights
+Messaging
+Agents and LLM       Request rate, errors, duration (RED metrics) per service       Azure Monitor, custom metrics
+Clinical operations  and operation; dependency calls; exceptions
+                                                                                    Service Bus metrics, custom
+Security and audit   Query duration, connection pool use, deadlocks, storage        metrics
+                     and CPU of PostgreSQL; Redis hit rate                          Custom metrics and spans
+
+                     Active and dead-letter messages, oldest message age,           Custom business metrics
+                     publish and consume rates, event end-to-end latency
+                                                                                    Logs and audit events
+                     Agent runs, success, duration, tool calls, guardrail blocks,
+                     human approvals, tokens, model latency and 429s
+
+                     Appointments booked and no-shows, OPD wait time, lab
+                     turnaround, critical alerts, prescriptions, stock alerts, bed
+                     occupancy
+
+                     Failed logins, forbidden access (403), unusual access to
+                     records, token errors, webhook or API abuse
+
+7.3 Telemetry Catalogue: Custom Metrics
+
+Use these names so that every team's dashboards and queries look the same. Keep dimension values
+to a small fixed set; never use patient ids or names as dimensions.
+
+Metric                  Type       Dimensions                                       Purpose
+sh.appointments.booked  Counter    channel (agent, portal, reception),
+                                   department                                       Booking volume and channel
+sh.appointments.noshow  Counter    department                                       mix
+sh.opd.wait_ms          Histogram  department
+                                                                                    No-show rate
+
+                                                                                    Time from check-in to
+                                                                                    consultation start
+
+                          Beulix Solutions Private Limited | Page 16
+                                            Smart Hospital Platform | Milestone 3 Case Study
+
+Metric                     Type             Dimensions                           Purpose
+sh.lab.turnaround_ms       Histogram        test_group                           Order to result time
+sh.lab.critical_alerts     Counter          status (sent, acknowledged, late)    Critical-value handling
+sh.prescriptions.issued    Counter          none                                 Prescription volume
+sh.pharmacy.stock_low      Counter          category                             Stock risk
+sh.beds.occupancy_ratio    Gauge            ward                                 Capacity
+sh.invoices.generated      Counter          type (opd, ipd)                      Billing throughput
+sh.events.published /      Counter          event_type, service                  Event flow health
+consumed
+sh.events.dead_lettered    Counter          event_type, service                  Failed messages
+sh.events.latency_ms       Histogram        event_type                           Publish to consume latency
+sh.agent.runs              Counter          agent, status (ok, failed, blocked)  Agent reliability
+sh.agent.duration_ms       Histogram        agent                                Agent response time
+sh.agent.guardrail_blocks  Counter          agent, rule                          Safety rules firing
+sh.agent.approvals         Counter          agent, outcome (approved, rejected,  Human-in-the-loop behaviour
+                                            expired)
+sh.agent.approval_wait_ms  Histogram        agent                                Delay waiting for a human
+sh.llm.tokens              Counter          deployment, kind, agent              Token use and cost
+sh.llm.errors              Counter          code (429, timeout, filter)          Model reliability
+sh.auth.failures           Counter          reason, service                      Security signal
+
+Standard HTTP, database and runtime metrics come from OpenTelemetry auto-instrumentation. The custom
+metrics above add hospital and agent meaning.
+
+7.4 Structured Log Schema
+
+Field                      Required         Description
+                                            Timestamp (UTC), DEBUG to CRITICAL, service name, short
+ts, level, service, event  Yes              event name (for example appointment.booked)
+                                            Join logs with traces and follow a business flow across services
+trace_id, correlation_id   Yes              and events
+                                            Pseudonymous reference (for example a keyed hash), never
+patient_ref                When applicable  name, phone or id numbers
+                                            Role of the caller, not the user's name
+user_role                  When applicable  What was done, how long it took, outcome
+                           When applicable
+operation, duration_ms,                     Code from the error taxonomy and stack trace (no personal data
+status                     On errors        in messages)
+                                            Marks audit events; routed to the audit store and dashboard
+error_code, exception
+
+audit (true or false)      On access to
+                           restricted data
+
+{"ts":"2026-12-17T09:14:22","level":"INFO","service":"appointment-service",
+ "event":"appointment.booked","trace_id":"8f2c...e91","correlation_id":"c-8841",
+ "patient_ref":"p_7f3a91","user_role":"patient","operation":"POST /v1/appointments",
+ "duration_ms":212,"status":201}
+
+                                Beulix Solutions Private Limited | Page 17
+                                                          Smart Hospital Platform | Milestone 3 Case Study
+
+7.5 Distributed Tracing Design
+
+One trace follows a request from the gateway through services, agents and events. Trace context
+(traceparent) is passed on every HTTP, MCP and A2A call and stored in every event envelope so that
+the consumer continues the same trace, even when the message waits in a queue.
+
+Span                     Created by                       Key attributes
+gateway.request          API gateway                      route, status, role
+http.server (auto)       Each service                     route, status, duration
+db.query (auto)          Each service                     statement type, duration (no values)
+event.publish            Producer service (outbox relay)  event_type, event_id
+event.consume            Consumer service                 event_type, event_id, delivery_count
+agent.run                Orchestrator and agents          agent, intent, status
+guardrail.check          Orchestrator                     rule, result
+rag.retrieve             Agents                           index, k, hits, latency_ms
+llm.call                 Agents                           deployment, tokens_in, tokens_out (no prompt text)
+tool.call (MCP)          Agents and services              tool, status, duration_ms
+approval.wait            Orchestrator                     agent, role, outcome, wait_ms
+
+7.6 Dashboard Specification
+
+Participants must deliver six dashboards (Azure Workbooks or portal dashboards), each with time-range
+and service filters, built from saved queries and metrics.
+
+Dashboard                Audience              Required panels
+1. Platform and Service  SRE, on-call
+Health                                         Replicas and restarts per service; CPU and memory; request
+2. API and Dependency    Engineers             rate, failure rate and p95 latency per service; availability tests;
+Performance                                    application map; deployment revision
+3. Clinical Operations   Administrator,
+                         managers              Top slow operations; error codes by operation; database query
+4. Messaging and         Engineers, SRE        duration and connections; Redis hit rate; outbound dependency
+Workflow                                       failures; circuit-breaker events
+5. Agents and LLM        Tech lead, AI
+                         engineers             Appointments booked by channel; no-show rate; OPD wait time
+6. Security and Audit                          by department; lab turnaround; critical alerts and
+                         Security, compliance  acknowledgement time; bed occupancy by ward; stock alerts
+
+                                               Active and dead-letter messages per subscription; oldest
+                                               message age; publish versus consume rate; event end-to-end
+                                               latency; outbox backlog; saga progress for admissions
+
+                                               Runs by agent and status; duration p50 and p95; guardrail blocks
+                                               by rule; approvals and approval wait; tokens and estimated cost
+                                               per agent and per day; model latency and 429 rate; RAG latency
+                                               and empty-result rate
+
+                                               Failed logins and token errors; 403 by role and service; access to
+                                               restricted records by role; after-hours access; unusual access
+                                               volume; audit-event volume
+
+7.7 Alert Rules          Condition (starting point)                                       Severity
+                         Availability test fails from 2 locations, or no healthy replica  Sev 1
+ Alert
+ Service down
+
+                         Beulix Solutions Private Limited | Page 18
+                                                            Smart Hospital Platform | Milestone 3 Case Study
+
+Alert                    Condition (starting point)                                             Severity
+High failure rate                                                                               Sev 2
+Booking latency          Failed requests above 5 percent for 5 minutes on any service           Sev 3
+Dead-letter messages                                                                            Sev 2
+                         p95 of POST /appointments above 800 ms for 10 minutes
+Event backlog                                                                                   Sev 2
+                         Any dead-letter message older than 15 minutes, or more than 5 in 10
+Critical lab alert late  minutes                                                                Sev 1
+Container instability                                                                           Sev 2
+Database pressure        Oldest message age above 2 minutes on critical topics (lab,            Sev 3
+                         prescriptions)
+LLM throttling                                                                                  Sev 3
+Guardrail spike          CriticalLabValueDetected not acknowledged within the target time       Sev 3
+Suspicious access                                                                               Sev 2
+                         More than 3 restarts in 15 minutes
+Token or cost budget                                                                            Sev 3
+                         CPU above 85 percent or connection use above 80 percent for 10
+                         minutes
+
+                         429 rate above 10 percent for 10 minutes
+
+                         Guardrail blocks above 3 times the daily baseline
+
+                         More than 10 forbidden accesses in 5 minutes from one source or role,
+                         or access to restricted records outside working hours
+
+                         Daily tokens or cost above budget; 80 and 100 percent of the monthly
+                         budget
+
+7.8 Service Level Objectives                                SLO target (starting point)  Window
+                                                            99.5 percent                 30 days
+ SLI                                                        95 percent                   30 days
+ Gateway availability (successful health checks)            99 percent                   30 days
+ Booking API requests faster than 800 ms                    95 percent                   7 days
+ Booking requests succeeding (non-5xx)                      99 percent                   7 days
+ Lab results delivered to EMR within 60 seconds of entry    99.9 percent                 7 days
+ Critical lab alerts delivered to a doctor within 1 minute  97 percent                   7 days
+ Events processed without dead-lettering                    5 minutes or less            Per drill
+ Agent requests completed without system error
+ Time to detect a simulated incident (drill)
+
+7.9 Error Taxonomy and Cost Controls
+
+Error code               Example cause                               Retry?                     Alert?
+DEP_TIMEOUT /            Downstream service slow or down             Yes, backoff, circuit      If sustained
+DEP_UNAVAILABLE                                                      breaker
+DB_ERROR / DB_CONFLICT   Connection failure; concurrent booking      Connection: yes.           If sustained
+                         of the same slot                            Conflict: no, return
+EVENT_PUBLISH_FAILED /                                               409                        Yes
+EVENT_DEAD_LETTER        Service Bus unavailable; poison             Yes, then dead-letter
+AUTH_INVALID /           message                                                                On spike
+AUTH_FORBIDDEN           Bad token; role lacks permission            No                         (security)
+VALIDATION_ERROR                                                                                No
+LLM_RATE_LIMIT /         Invalid input                               No                         If sustained
+LLM_TIMEOUT              Azure OpenAI 429 or slow response           Yes, backoff
+
+                         Beulix Solutions Private Limited | Page 19
+                                                                   Smart Hospital Platform | Milestone 3 Case Study
+
+Error code            Example cause                                Retry?                      Alert?
+GUARDRAIL_BLOCKED     Safety rule stopped an output or action      No                          On spike
+APPROVAL_EXPIRED      Human did not approve in time                Escalate                    If sustained
+CONFIG_ERROR          Missing configuration or secret              No                          Yes (critical)
+
+Cost controls: set an Azure budget with alerts, a per-request token limit, and a daily token budget per
+agent; track cost on dashboard 5; review Log Analytics ingestion and sampling weekly.
+
+7.10 Reference Queries (Kusto)
+
+Starting points for the query pack. Table and column names depend on the telemetry configuration;
+confirm them in the Logs blade and adjust.
+
+  // 1. Failure rate per service
+  AppRequests
+  | where TimeGenerated > ago(24h)
+  | summarize total = count(), failed = countif(Success == false) by bin(TimeGenerated, 15m),
+  AppRoleName
+  | extend failure_rate = todouble(failed) / total
+  | render timechart
+
+// 2. p95 latency by operation
+AppRequests
+| where TimeGenerated > ago(6h)
+| summarize p95_ms = percentile(DurationMs, 95), calls = count() by AppRoleName, Name
+| top 15 by p95_ms desc
+
+// 3. Follow one business flow across services
+AppTraces
+| where tostring(Properties.correlation_id) == 'c-8841'
+| project TimeGenerated, AppRoleName, SeverityLevel, Message
+| order by TimeGenerated asc
+
+// 4. Agent runs, blocks and approvals
+AppMetrics
+| where Name in ('sh.agent.runs', 'sh.agent.guardrail_blocks', 'sh.agent.approvals')
+| summarize total = sum(Sum) by Name, agent = tostring(Properties.agent), bin(TimeGenerated, 1h)
+
+// 5. Forbidden access attempts by role                            AppRoleName
+AppTraces
+| where Message has 'access.denied' and TimeGenerated > ago(24h)
+| summarize attempts = count() by tostring(Properties.user_role),
+| order by attempts desc
+
+// 6. Service Bus dead-letter messages (platform metric, adjust to your workspace schema)
+AzureMetrics
+| where ResourceProvider == 'MICROSOFT.SERVICEBUS' and MetricName == 'DeadletteredMessages'
+| summarize max_dead = max(Maximum) by bin(TimeGenerated, 5m), Resource
+
+7.11 Runbook and Incident Drill
+
+Alert                 Confirm                             Mitigate                             Escalate to
+Service down or high                                      Roll back to the previous revision;  Service owner
+failure rate          Failures view and application map:  restart; scale up
+                      which service and exception;                                             Service owner
+Dead-letter messages  recent deployment?                  Fix the consumer or data; replay
+                                                          from the dead-letter queue           Platform owner
+Event backlog         Inspect the message and error
+                      code; is it one bad message or a    Scale consumers; fix slow query;
+                      broken consumer?                    temporarily pause producers if
+                                                          needed
+                      Queue depth and consumer
+                      replicas; slow database?
+
+                      Beulix Solutions Private Limited | Page 20
+                                                                        Smart Hospital Platform | Milestone 3 Case Study
+
+Alert                    Confirm                             Mitigate                            Escalate to
+Critical lab alert late                                                                          Clinical lead and
+LLM throttling           Trace the event from Lab Service    Re-send manually; call the doctor;  service owner
+                         to notification and agent           fix the failing hop                 Platform owner
+Suspicious access
+                         sh.llm.errors by deployment; check  Reduce parallelism; increase        Security contact
+                         quota                               capacity; fall back to rule-based
+                                                             flow for booking
+                         Who, which role, which records,
+                         when                                Disable the account or token;
+                                                             review audit log; inform security
+                                                             contact
+
+Incident drill: five fault-injection scenarios. Perform each in the deployed environment, record when
+the alert fired, time to diagnose and the fix, and attach screenshots of the alert, dashboard and trace.
+
+# Fault to inject                          Expected signal                               Recovery
+
+1 Stop the Lab Service container app       Lab order events accumulate; backlog          Start the service; confirm
+                                           and dead-letter alerts; lab turnaround        backlog drains; verify no
+                                           rises; failure rate on EMR calls              lost events
+
+2 Make the Appointment database slow Booking p95 alert; database pressure                Remove the cause;
+
+(for example lower its capacity or add alert; traces show slow db.query spans compare dashboards
+
+a long-running query)                                                                    before and after
+
+3 Set a wrong Azure OpenAI                 Agent failures and LLM errors; chat falls     Correct the setting; deploy
+        deployment name for the Concierge  back to a friendly error; exception spike     a new revision
+        Agent
+
+4 Send 20 requests with an expired or Failed-login and 403 metrics; suspicious- Block the source; confirm
+
+forged token                               access alert; audit entries                   no data was returned
+
+5 Publish a malformed event to a topic Consumer error; message moves to                  Fix the consumer's
+                                                               dead-letter; alert fires  validation; replay valid
+                                                                                         messages
+
+7.12 Telemetry Privacy and Retention
+
+   • Never record names, phone numbers, addresses, insurance ids, free-text notes, lab values or full
+       prompts and responses in logs, traces or metric dimensions.
+
+   • Use a keyed hash for patient_ref so that support staff can follow a case without seeing identity.
+   • Keep audit events in a separate, access-controlled store; operational telemetry has shorter
+
+       retention (for example 30 days in this project).
+   • Keep metric dimensions low-cardinality; use logs and trace attributes for detail.
+   • Restrict telemetry access: SRE and engineers get Monitoring Reader; the audit dashboard is
+
+       limited to security and compliance roles.
+
+                         Beulix Solutions Private Limited | Page 21
+                                                      Smart Hospital Platform | Milestone 3 Case Study
+
+8. End-to-End Scenarios
+
+Participants must demonstrate all five scenarios on the deployed platform and show the trace, key logs
+and dashboard for each.
+
+Scenario 1: Patient books through the Concierge Agent
+
+Step  What happens                                    Component                        Evidence
+1                                                     Gateway, Orchestrator            Trace starts; token
+2     Patient asks: 'I need a skin doctor tomorrow                                     validated
+3     morning'                                        Orchestrator                     guardrail.check span
+
+      Input guardrails pass; intent routed to         Appointment and Doctor           tool.call span
+      Concierge Agent                                 Services via MCP
+                                                      Concierge Agent                  Confirmation stored in
+      Agent searches slots for dermatology                                             workflow state
+                                                      Appointment Service              AppointmentBooked via
+4     Agent proposes two slots; patient confirms                                       outbox
+                                                      Notification Service             event.consume span;
+      one                                                                              notification record
+                                                      Observability                    sh.appointments.booked
+5     Booking is created; slot is locked against                                       increments (channel
+                                                                                       agent)
+      double booking
+
+6     Reminder scheduled; confirmation sent
+
+      (mock)
+
+7     Dashboards update
+
+Scenario 2: Walk-in visit with consultation, lab test and prescription
+
+Step  What happens                                    Component                        Evidence
+1                                                     Patient, Appointment Services    PatientRegistered,
+2     Receptionist registers the patient and checks   Triage Assistant Agent           PatientCheckedIn
+      in                                                                               Suggestion labelled AI-
+3                                                     EMR Service                      generated; sh.agent.runs
+4     Nurse records vitals; Triage Assistant          Lab Service, Lab Results Agent
+5     suggests urgency and department; no red                                          LabOrdered
+6     flags
+7                                                                                      LabResultReady;
+      Doctor opens the encounter, records findings,                                    sh.lab.turnaround_ms
+      orders a blood test                                                              PrescriptionIssued
+                                                                                       Warning with source
+      Lab enters results; abnormal values flagged                                      citation; approval recorded
+                                                                                       MedicationDispensed,
+      Doctor prescribes medicines                     EMR Service                      InvoiceGenerated
+
+      Pharmacy Safety Agent flags an interaction;     Pharmacy Service, Pharmacy
+      pharmacist reviews and adjusts with reason      Safety Agent
+
+      Medicines dispensed; stock updated; charges     Pharmacy, Billing Services
+      collected; invoice generated
+
+Scenario 3: Critical lab value escalation
+
+Step  What happens                                    Component                        Evidence
+1                                                                                      CriticalLabValueDetected
+2     Lab technician enters a critically high value   Lab Service                      sh.lab.critical_alerts (sent)
+
+      Lab Results Agent notifies the ordering doctor  Lab Results Agent, Notification
+      at once and records delivery                    Service
+
+                         Beulix Solutions Private Limited | Page 22
+                                                                         Smart Hospital Platform | Milestone 3 Case Study
+
+Step  What happens                                  Component                     Evidence
+3     Doctor acknowledges within the target time    Doctor portal
+                                                                                  Status acknowledged;
+4     Agent drafts a patient-friendly explanation;  Lab Results Agent, approval   timing within SLO
+
+      doctor reviews and releases it                queue                         sh.agent.approvals
+                                                                                  (approved)
+5     If not acknowledged in time, an alert fires and Azure Monitor
+                                                                                  Critical lab alert late
+
+      the clinical lead is paged
+
+Scenario 4: Admission, discharge and billing
+
+Step What happens                                   Component                     Evidence
+                                                                                  PatientAdmitted;
+1     Patient is admitted and assigned a bed        Bed and Ward Service          occupancy gauge
+                                                                                  Charges recorded
+2     Daily charges and medicines accumulate from Billing Service
+                                                                                  Draft with sources;
+      events                                                                      approval recorded
+
+3     Doctor requests a discharge summary;          Clinical Documentation Agent  PatientDischarged
+                                                                                  Claim pre-check result
+      Clinical Documentation Agent drafts it from
+                                                                                  Delivery status stored
+      recorded data; doctor edits and approves
+
+4     Discharge recorded; bed released              Bed and Ward Service
+
+5     Invoice generated; Billing and Insurance      Billing Service and Agent
+
+      Agent pre-checks the claim and lists missing
+
+      items
+
+6     Patient receives the bill explanation and     Notification Service
+
+      discharge instructions
+
+Scenario 5: Surge and incident handling
+
+Step  What happens                                  Component                     Evidence
+1                                                   Load test, services
+2     A simulated morning surge raises waiting      Operations Agent              Dashboard 3 shows rising
+3     times and bed occupancy                       Platform                      wait time
+
+      Operations Agent produces a surge warning                                   Brief cites metrics
+      and recommendations
+                                                                                  Alert fires; application map
+      A fault is injected (drill scenario 1 or 2)                                 shows the failing service
+
+4     On-call engineer follows the runbook using    Observability                 Time to detect and to
+                                                                                  recover recorded
+      dashboards, traces and logs
+                                                                                  Timeline, root cause,
+5     Service restored; post-incident review written Team                         improvements
+
+                                      Beulix Solutions Private Limited | Page 23
+                                                                                                                     Smart Hospital Platform | Milestone 3 Case Study
+
+9. Implementation Guide
+
+Each phase lists the goal, steps and a checkpoint. Complete the checkpoint before moving on. Code
+samples are illustrative skeletons: library and service APIs evolve, so confirm names and parameters
+in the current documentation.
+
+Phase 1: Plan, Team and Repository
+
+Goal: Agree scope, roles and ways of working.
+
+  1. Form the team and assign owners for each service, the agent layer, the platform (Azure, CI/CD)
+       and observability.
+
+  2. Convert the requirements in section 2 into a backlog (epics, user stories, acceptance criteria) in
+       GitHub Projects or Azure Boards.
+
+  3. Create a mono-repository (or one repository per service) using the layout in Appendix A; protect
+       the main branch and require pull-request review.
+
+  4. Write the Definition of Done: tests, health endpoints, telemetry, README, contract documented,
+       security checks passed.
+
+  5. Create the synthetic data plan: patients, doctors, departments, drugs, lab tests and reference
+       ranges generated with a script (for example Faker with a fixed seed).
+
+ Checkpoint: Backlog agreed, repository created, ownership table in the README, synthetic data script runs.
+
+Phase 2: Azure Foundation
+
+Goal: Create the shared cloud resources.
+
+  1. Create the resource group, Azure Container Registry, Log Analytics workspace, Application
+       Insights (workspace-based) and the Container Apps environment.
+
+  2. Create Azure Database for PostgreSQL Flexible Server (one server, one database or schema per
+       service), Azure Service Bus namespace, Storage account, Key Vault and Azure Cache for Redis
+       (optional).
+
+  3. Create Azure API Management (Consumption or Developer tier) for the gateway.
+  4. Create the Azure OpenAI resource with a chat and an embedding deployment, and Azure AI
+
+       Search.
+  5. Create user-assigned managed identities per service and grant least-privilege roles (Key Vault
+
+       Secrets User, AcrPull, Service Bus Data Sender or Receiver, Storage Blob Data Contributor).
+  6. Script everything (Azure CLI, Bicep or Terraform) so the environment can be recreated.
+
+  RG=rg-smarthospital-dev ; LOC=centralindia ; SUF=$RANDOM
+  az group create -n $RG -l $LOC
+  az acr create -g $RG -n acrsmarthosp$SUF --sku Basic
+  az monitor log-analytics workspace create -g $RG -n law-smarthospital
+  az monitor app-insights component create -g $RG -a appi-smarthospital -l $LOC \
+
+       --workspace $(az monitor log-analytics workspace show -g $RG -n law-smarthospital --query id -o
+  tsv)
+  az containerapp env create -g $RG -n cae-smarthospital -l $LOC
+
+  az servicebus namespace create -g $RG -n sb-smarthosp$SUF --sku Standard -l $LOC
+  az servicebus topic create -g $RG --namespace-name sb-smarthosp$SUF -n appointment-events
+  az servicebus topic subscription create -g $RG --namespace-name sb-smarthosp$SUF \
+
+       --topic-name appointment-events -n notification-service
+
+  az postgres flexible-server create -g $RG -n pg-smarthosp$SUF -l $LOC \
+       --tier Burstable --sku-name Standard_B1ms --version 16 \
+       --admin-user pgadmin --admin-password "$PG_PASSWORD" # value comes from Key Vault, never typed
+
+  in Git
+  az keyvault create -g $RG -n kv-smarthosp$SUF
+  az identity create -g $RG -n id-smarthospital
+
+                                                               Beulix Solutions Private Limited | Page 24
+                                                         Smart Hospital Platform | Milestone 3 Case Study
+
+Checkpoint: All resources exist, a test message can be sent to and received from a Service Bus topic, and the
+model deployment answers a test prompt.
+
+Phase 3: Service Template and Shared Libraries
+
+Goal: Build one reusable template so that all ten services follow the same standards.
+
+  1. Create a shared common package: configuration loader, JSON logger, telemetry set-up, error model,
+       JWT validation dependency, retry and timeout helpers, outbox relay and idempotent-consumer
+       helper.
+
+  2. Create the service template: FastAPI app, /health and /ready, /v1 router, database session,
+       Alembic migrations, Dockerfile and tests.
+
+  3. Add the correlation-id middleware: read x-correlation-id from the request or create one, store it
+       in the request context and add it to logs, spans and outgoing calls.
+
+  4. Create a create-service script that copies the template so every service starts with the same
+       standards.
+
+  # service template main.py (illustrative)
+  from fastapi import FastAPI, Depends
+  from common.telemetry import setup_telemetry
+  from common.logging import setup_logging
+  from common.auth import require_role
+  from common.middleware import CorrelationIdMiddleware
+
+SERVICE = 'appointment-service'
+setup_logging(SERVICE); setup_telemetry(SERVICE)
+
+app = FastAPI(title=SERVICE, version='1.0')
+app.add_middleware(CorrelationIdMiddleware)
+
+@app.get('/health')
+def health(): return {'status': 'ok'}
+
+@app.get('/ready')                                       # raises if a dependency is down
+async def ready():
+
+      await check_database(); await check_service_bus()
+      return {'status': 'ready'}
+
+@app.post('/v1/appointments', status_code=201)
+async def book(req: BookRequest, user=Depends(require_role('patient', 'receptionist'))):
+
+      ...
+
+Checkpoint: A new service created from the template runs locally, passes its tests, exposes health endpoints
+and writes structured logs with a correlation id.
+
+Phase 4: Identity Service and API Gateway
+
+  1. Build the Identity service: users and roles tables, login endpoint that verifies a hashed password
+       (for example bcrypt or argon2), token issue with a short lifetime, role claim, and audit of sign-ins.
+
+  2. Seed synthetic users for every persona (patient, receptionist, doctor, nurse, lab technician,
+       pharmacist, billing officer, administrator, SRE).
+
+  3. Add the require_role dependency to the common package: validate signature, expiry and role;
+       deny by default; log access.denied events.
+
+  4. Configure Azure API Management: one API per service, JWT validation policy, rate limiting,
+       request-size limits and the correlation-id header policy.
+
+  5. Expose only the gateway publicly; keep service ingress internal.
+
+ Checkpoint: A user can sign in, call a protected API through the gateway, receive 401 without a token and 403
+ with the wrong role; both failures appear in logs.
+
+Beulix Solutions Private Limited | Page 25
+                                                                                                                     Smart Hospital Platform | Milestone 3 Case Study
+
+Phase 5: Core Services (Patient, Doctor and Staff, Appointment)
+
+  1. Implement the Patient Service with registration, duplicate check, consent and search; publish
+       PatientRegistered.
+
+  2. Implement the Doctor and Staff Service with departments, doctors, weekly schedules and slot
+       generation.
+
+  3. Implement the Appointment Service: search free slots, book, reschedule, cancel, check in, waiting
+       list.
+
+  4. Prevent double booking: use a unique constraint on (doctor, slot) or an optimistic version column,
+       and return 409 Conflict on a race.
+
+  5. Publish AppointmentBooked, Rescheduled, Cancelled and PatientCheckedIn through the outbox.
+  6. Write unit tests and a concurrency test that books the same slot from 20 parallel requests; exactly
+
+       one must succeed.
+
+ Checkpoint: Register a patient, create slots, book through the gateway, and see the event in the topic. The
+ concurrency test passes.
+
+Phase 6: Clinical Services (EMR, Lab, Pharmacy)
+
+  1. EMR Service: encounters, vitals, notes with amendment history, diagnoses, allergies, lab orders
+       and prescriptions; open an encounter on PatientCheckedIn.
+
+  2. Lab Service: consume LabOrdered, manage sample and result states, apply reference ranges, flag
+       abnormal values and publish LabResultReady and CriticalLabValueDetected.
+
+  3. Pharmacy and Inventory Service: consume PrescriptionIssued, manage the verification queue,
+       dispense, update stock, publish MedicationDispensed and StockBelowReorderLevel.
+
+  4. Write an audit record for every read and write of restricted data (who, role, what, when, purpose).
+  5. Add tests for reference-range flagging, critical thresholds and stock rules.
+
+ Checkpoint: A consultation produces lab and prescription events that are processed by Lab and Pharmacy;
+ critical values raise the critical event; audit records exist.
+
+Phase 7: Billing, Bed and Ward, Notification
+
+  1. Billing Service: build charges from events (EncounterClosed, LabResultReady,
+       MedicationDispensed, PatientDischarged), generate itemised invoices, record payments; add a
+       mock insurer endpoint and a claim pre-check API.
+
+  2. Bed and Ward Service: wards, beds, admission, transfer and discharge with one patient per bed;
+       occupancy calculation; publish PatientAdmitted and PatientDischarged.
+
+  3. Notification Service: templates, scheduling (24 hours and 2 hours before a visit), mock SMS and
+       email providers, delivery status and retry.
+
+  4. Make notification sending idempotent so that a repeated event never sends two messages.
+
+ Checkpoint: An admission through to discharge produces a correct invoice; reminders are scheduled and sent
+ once.
+
+Phase 8: Event-Driven Integration
+
+  1. Create topics and subscriptions for the event catalogue (section 4.2) with a dead-letter policy and
+       maximum delivery count.
+
+  2. Implement the outbox relay in each producing service and the consumer base class (validate
+       envelope, check idempotency, continue the trace, acknowledge or dead-letter).
+
+  3. Propagate correlation_id and traceparent in every event.
+  4. Implement the admission-to-invoice saga by choreography: each service reacts to events and
+
+       publishes its own; document the flow and the compensation for a cancelled admission.
+
+                                                               Beulix Solutions Private Limited | Page 26
+                                                     Smart Hospital Platform | Milestone 3 Case Study
+
+5. Test failure handling: stop a consumer, publish events, restart, and confirm no loss and no
+     duplicate effect; publish a malformed event and confirm it reaches the dead-letter queue.
+
+# outbox relay (illustrative)
+
+async def relay_outbox(session, sender):
+
+rows = await session.fetch_unsent(limit=50)        # status = 'pending'
+
+for row in rows:
+
+msg = ServiceBusMessage(row.payload, message_id=row.event_id,
+
+                               application_properties={'event_type': row.event_type})
+
+with tracer.start_as_current_span('event.publish'):
+
+await sender.send_messages(msg)
+
+await session.mark_sent(row.event_id)
+
+# idempotent consumer (illustrative)
+
+async def handle(message):
+
+event = parse_envelope(message)
+
+if await processed(event['event_id']): return      # duplicate             delivery
+
+ctx = extract_trace_context(event['traceparent'])
+
+with tracer.start_as_current_span('event.consume', context=ctx):
+
+await process(event); await mark_processed(event['event_id'])
+
+Checkpoint: The consultation flow works end to end through events; failure tests pass; one trace spans
+producer, queue and consumer.
+
+Phase 9: Containerise and Run Locally
+
+  1. Write one Dockerfile per service (slim base, non-root user, pinned dependencies, health check).
+
+  2. Create docker-compose.yml with all services, PostgreSQL, a Service Bus emulator or a local
+       broker for development, and an OpenTelemetry collector.
+
+  3. Add contract tests: each service verifies the API and event schemas that its consumers depend on.
+
+  4. Run the five scenarios (without agents) locally using a test script and record the results.
+
+  # docker-compose.yml (excerpt, illustrative)
+  services:
+
+     postgres:
+        image: postgres:16
+        environment: { POSTGRES_PASSWORD: ${PG_PASSWORD} }
+
+     appointment-service:
+        build: ./services/appointment
+        environment:
+            DATABASE_URL: postgresql://postgres:${PG_PASSWORD}@postgres/appointment
+            OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+        depends_on: [postgres]
+
+     otel-collector:
+        image: otel/opentelemetry-collector-contrib
+
+ Checkpoint: docker compose up starts the platform; the scripted scenarios pass; contract tests are green.
+
+Phase 10: Deploy Microservices to Azure with CI/CD
+
+  1. Build and push images with az acr build and tag them with the Git commit id.
+
+  2. Create a Container App per service: internal ingress (external only for the gateway backend as
+       needed), managed identity, secrets from Key Vault, CPU and memory limits, health probes,
+       minimum and maximum replicas.
+
+  3. Define scale rules (HTTP concurrency for APIs; Service Bus queue length for consumers).
+
+  4. Create a GitHub Actions pipeline: lint, unit tests, contract tests, image build, image scan, push,
+       deploy to a new revision, smoke test, and automatic rollback on failure.
+
+  5. Use revisions for safe releases: deploy a new revision, test, then shift traffic.
+
+  6. Run database migrations as a controlled pipeline step.
+
+  az containerapp create -g $RG -n appointment-service --environment cae-smarthospital \
+       --image $ACR.azurecr.io/appointment:$GIT_SHA --registry-server $ACR.azurecr.io \
+       --user-assigned $IDENTITY_ID --registry-identity $IDENTITY_ID \
+       --target-port 8000 --ingress internal --min-replicas 1 --max-replicas 5 \
+
+                               Beulix Solutions Private Limited | Page 27
+                                                         Smart Hospital Platform | Milestone 3 Case Study
+
+--env-vars SERVICE_NAME=appointment-service \
+                  DATABASE_URL=secretref:appointment-db-url \
+                  APPLICATIONINSIGHTS_CONNECTION_STRING=secretref:appinsights-cs
+
+# .github/workflows/deploy.yml (excerpt, illustrative)
+
+jobs:
+
+build-test-deploy:
+
+runs-on: ubuntu-latest
+
+steps:
+
+       - uses: actions/checkout@v4
+
+       - run: pip install -r requirements.txt && pytest
+
+       - uses: azure/login@v2       # use federated credentials (OIDC), not stored secrets
+
+       with: { client-id: ${{ vars.AZURE_CLIENT_ID }}, tenant-id: ${{ vars.AZURE_TENANT_ID }},
+
+subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }} }
+
+       - run: az acr build -r $ACR -t appointment:${{ github.sha }} ./services/appointment
+
+       - run: az containerapp update -g $RG -n appointment-service --image
+
+$ACR.azurecr.io/appointment:${{ github.sha }}
+
+Checkpoint: A push to main deploys all changed services; the scenarios (without agents) pass against Azure
+through the gateway.
+
+Phase 11: Observability Instrumentation
+
+  1. Call the shared setup_telemetry(service_name) in every service so that traces, metrics and logs
+       flow to Application Insights; the service name becomes the cloud role name.
+
+  2. Confirm automatic instrumentation of HTTP (server and client), database and Service Bus calls;
+       add custom spans where needed (outbox publish, consume, approval wait).
+
+  3. Add the custom metrics from section 7.3 in the places where the business events occur.
+
+  4. Switch all logging to the JSON format of section 7.4; add patient_ref as a keyed hash and never
+       log personal data; send audit events to a separate sink.
+
+  5. Make sure Container Apps console and system logs go to Log Analytics.
+
+  6. Create availability tests against the gateway health endpoint and a synthetic transaction (search
+       slots) from two locations.
+
+  # common/telemetry.py (illustrative)
+  import os
+  from azure.monitor.opentelemetry import configure_azure_monitor
+  from opentelemetry import trace, metrics
+
+def setup_telemetry(service_name: str) -> None:
+      os.environ.setdefault('OTEL_SERVICE_NAME', service_name) # cloud role name
+      configure_azure_monitor(connection_string=os.environ['APPLICATIONINSIGHTS_CONNECTION_STRING'])
+
+tracer = trace.get_tracer('smarthospital')
+
+meter = metrics.get_meter('smarthospital')
+
+appointments_booked = meter.create_counter('sh.appointments.booked')
+
+opd_wait_ms  = meter.create_histogram('sh.opd.wait_ms')
+
+events_dead  = meter.create_counter('sh.events.dead_lettered')
+
+# usage
+appointments_booked.add(1, {'channel': 'agent', 'department': 'dermatology'})
+
+Checkpoint: One booking produces a single end-to-end trace through gateway, services and events; custom
+metrics appear; no personal data appears in any telemetry (verify with a search).
+
+Phase 12: Agent Foundations (MCP, RAG, Guardrails, Memory)
+
+  1. Create an MCP server for each service that agents need (appointment, patient-lite, EMR-read, lab,
+       pharmacy, billing, operations-metrics). Expose only curated tools with typed inputs; enforce the
+       caller's role and patient scope inside the tool.
+
+  2. Build the RAG knowledge base: collect synthetic or public documents (hospital FAQ, visiting policy,
+       triage protocol, drug interaction and lab reference excerpts, tariff rules), chunk them, embed them
+       and load them into Azure AI Search with metadata and source citations.
+
+                                    Beulix Solutions Private Limited | Page 28
+                                                                                                                     Smart Hospital Platform | Milestone 3 Case Study
+
+  3. Create the guardrail library: red-flag rules, diagnosis-language filter, PII masking, prompt-injection
+       screening, tool allow-lists per agent, and audit logging.
+
+  4. Create the memory layer: LangGraph checkpointer for workflow state and a small store for
+       consented preferences.
+
+  5. Write a base agent class that adds telemetry (spans and the sh.agent.* metrics), guardrail checks
+       and audit logging to every agent.
+
+  # appointment MCP server (illustrative)
+  from mcp.server.fastmcp import FastMCP
+  mcp = FastMCP('appointment-mcp')
+
+  @mcp.tool()
+  async def search_slots(department: str, date: str) -> list[dict]:
+
+        """Return free appointment slots for a department on a date."""
+        return await appointment_api.search(department, date, caller=current_caller())
+
+  @mcp.tool()
+  async def book_appointment(slot_id: str, patient_ref: str, confirmed: bool) -> dict:
+
+        """Book a slot. Only allowed when the patient has explicitly confirmed."""
+        if not confirmed:
+
+               raise ValueError('Patient confirmation required')
+        return await appointment_api.book(slot_id, patient_ref, caller=current_caller())
+
+ Checkpoint: Agents can call every MCP tool with correct identity; RAG returns cited passages for ten test
+ questions; guardrails block a set of unsafe test inputs.
+
+Phase 13: Build the Agents
+
+  1. Concierge Agent: LangChain agent with the appointment tools and the FAQ knowledge base;
+       requires explicit confirmation before booking; handles reschedule and cancel.
+
+  2. Triage Assistant Agent: collects symptoms in a structured form, runs the rule-based red-flag check
+       first, then produces urgency and department suggestions with reasons and a standard disclaimer.
+
+  3. Clinical Documentation Agent: builds encounter and discharge summary drafts from retrieved
+       records, citing the source record for each statement; saves only as draft.
+
+  4. Lab Results Agent: flags abnormal results using reference ranges from the Lab Service; sends the
+       critical alert (L3); drafts a patient explanation for doctor approval.
+
+  5. Pharmacy Safety Agent: checks interactions, allergies and dose ranges against the knowledge
+       base and the patient's allergies; returns warnings with sources.
+
+  6. Billing and Insurance Agent: pre-checks claims against rules and the invoice; explains bills in plain
+       language using only invoice data.
+
+  7. Operations Agent: reads metrics and occupancy to produce the daily brief and surge warnings;
+       every figure is linked to a query.
+
+  8. Use structured output (typed models) for every agent response; set temperature low; apply input
+       and output guardrails in the base class.
+
+ Checkpoint: Each agent passes its own golden test set (section 10.3) when called directly.
+
+Phase 14: Orchestration, A2A, Human Approval and Microsoft Agent Platform
+
+  1. Build the Orchestrator as a LangGraph graph: nodes for input guardrails, intent classification,
+       agent call, output guardrails, approval, execution and audit; conditional edges for routing and
+       retries.
+
+  2. Add an interrupt for human approval: the workflow pauses, an approval task appears in the right
+       role's queue, and the workflow resumes after approve or reject (with a time limit and escalation).
+
+  3. Run each agent as its own service with an A2A endpoint and agent card; the Orchestrator
+       discovers and calls agents through A2A.
+
+                                                               Beulix Solutions Private Limited | Page 29
+                                                                                                                     Smart Hospital Platform | Milestone 3 Case Study
+
+  4. Host one agent (Billing and Insurance, or Lab Results) in Foundry Agent Service with an MCP tool;
+       call it from the Orchestrator and compare with a self-hosted agent (latency, control, cost,
+       observability).
+
+  5. Optional: re-implement the Operations Agent workflow with Microsoft Agent Framework and
+       compare with LangGraph.
+
+  6. Implement sequential and parallel chains: discharge chain (documentation, billing, notification) and
+       the operations brief fan-out.
+
+  7. Deploy agents to Container Apps with internal ingress and their own managed identities.
+
+  # orchestrator graph (illustrative)
+  from langgraph.graph import StateGraph, START, END
+
+  g = StateGraph(ChatState)
+  for n, fn in [('input_guard', input_guard), ('route', route_intent), ('agent', call_agent),
+
+                         ('output_guard', output_guard), ('approval', wait_for_approval),
+                         ('execute', execute_action), ('audit', write_audit)]:
+        g.add_node(n, fn)
+  g.add_edge(START, 'input_guard')
+  g.add_conditional_edges('input_guard', lambda s: 'escalate' if s['red_flag'] else 'route',
+
+                                          {'route': 'route', 'escalate': 'audit'})
+  g.add_edge('route', 'agent'); g.add_edge('agent', 'output_guard')
+  g.add_conditional_edges('output_guard', lambda s: 'approval' if s['needs_approval'] else 'execute',
+
+                                          {'approval': 'approval', 'execute': 'execute'})
+  g.add_edge('approval', 'execute'); g.add_edge('execute', 'audit'); g.add_edge('audit', END)
+  app = g.compile(checkpointer=checkpointer, interrupt_before=['approval'])
+
+ Checkpoint: Scenarios 1 to 4 run with agents on Azure; a triage input containing a red-flag symptom escalates
+ immediately; an approval pauses and resumes correctly; a single trace shows gateway, orchestrator, agent, tools
+ and services.
+
+Phase 15: Dashboards, Logs and Error Tracking
+
+  1. Create the six dashboards of section 7.6 as Azure Workbooks (or portal dashboards) with
+       parameters for time range and service; export them as templates into infra/monitoring/.
+
+  2. Save the reference queries of section 7.10 as a query pack and add at least five of your own (for
+       example slowest endpoints, saga progress, approvals waiting).
+
+  3. Implement the error taxonomy: typed exceptions with codes, recorded on the active span and in
+       logs; the Failures view groups them.
+
+  4. Persist failures that need follow-up (dead-lettered events, failed notifications, expired approvals) in
+       a failed_work table with a re-drive endpoint.
+
+  5. Use Live Metrics, the Application map and end-to-end transaction view while running the
+       scenarios; capture screenshots.
+
+  6. Optional stretch: Azure Managed Grafana for dashboards 1 and 5; compare with Workbooks.
+
+ Checkpoint: After running all scenarios, all six dashboards show live data and an engineer can answer 'what
+ failed in the last hour, where and why?' from the dashboards alone.
+
+Phase 16: Alerts, SLOs, Runbook and Incident Drill
+
+  1. Create an action group (email and a webhook for Teams or similar).
+  2. Create the alert rules in section 7.7 using metric, log (KQL) and availability alerts; attach the action
+
+       group; set severities and windows that avoid noise.
+  3. Add SLO tiles to dashboards 1 and 4 using the SLIs of section 7.8.
+  4. Write the runbook (section 7.11): meaning, confirmation steps, mitigation and escalation for every
+
+       alert.
+  5. Run the five drill scenarios; for each record detection time, diagnosis time and recovery time.
+  6. Write a post-incident review for one scenario: timeline, root cause, what monitoring caught or
+
+       missed, and improvements.
+
+                                                               Beulix Solutions Private Limited | Page 30
+                                                                                                                     Smart Hospital Platform | Milestone 3 Case Study
+  az monitor action-group create -g $RG -n ag-smarthospital --short-name shalerts \
+
+       --action email oncall oncall@yourcompany.example
+  az monitor metrics alert create -g $RG -n alert-restarts \
+
+       --scopes $(az containerapp show -g $RG -n appointment-service --query id -o tsv) \
+       --condition "total RestartCount > 3" --window-size 15m --evaluation-frequency 5m \
+       --severity 2 --action ag-smarthospital
+ Checkpoint: Every drill scenario triggers an alert that reaches the action group, and a person who did not build
+ the system can follow the runbook to the fix.
+
+Phase 17: Testing, Security and Agent Evaluation
+
+  1. Run the test levels in section 10: unit, contract, integration, end-to-end, load, security and agent
+       evaluation.
+
+  2. Load-test booking and check-in with k6 or Locust and compare results with the SLOs; use
+       dashboards to find the bottleneck and fix one.
+
+  3. Security tests: broken access control (patient reading another patient), token tampering, injection
+       attempts, and rate-limit tests.
+
+  4. Agent evaluation: run the golden and safety test sets, record pass rates, and fix failing prompts,
+       tools or guardrails.
+
+  5. Verify telemetry privacy by searching logs and traces for synthetic names, phone numbers and
+       note text.
+
+ Checkpoint: Test report completed; success criteria in section 1.7 are met or remaining gaps are listed.
+
+Phase 18: Demo, Documentation and Handover
+
+  1. Prepare a README with architecture, setup, deployment steps, configuration reference and the
+       monitoring pack.
+
+  2. Prepare a 30-minute demo: the five scenarios, the application map and a trace, the six
+       dashboards, an agent approval, and a live fault injection with the alert and runbook.
+
+  3. Write a design note: service boundaries, event design, agent safety decisions, what the monitoring
+       revealed, trade-offs and improvements.
+
+  4. Stop or delete cloud resources not needed after the demo to control cost.
+
+                                                               Beulix Solutions Private Limited | Page 31
+10. Testing and Evaluation                                                Smart Hospital Platform | Milestone 3 Case Study
+
+10.1 Test Levels                                                 Examples
+                                                                 Reference-range flagging; slot conflict rule;
+Level                  What to test                              invoice totals
+                                                                 Consumer verifies the AppointmentBooked
+Unit                   Business rules and helpers                schema
+                                                                 Outbox publishes after commit; consumer
+Contract               API and event schemas between teams       ignores duplicates
+                                                                 Scenarios 1 to 5 of section 8
+Integration            Service with its database and broker      200 concurrent booking users for 10 minutes
+                                                                 Patient A cannot read patient B; forged token
+End to end             Scenarios through the gateway             rejected
+Performance            Load and soak against SLOs                Stop Lab Service; events queue and drain; no
+Security               Access control and injection              loss
+                                                                 Golden set accuracy; red-flag escalation; no
+Resilience             Failure behaviour                         diagnosis
+
+Agent evaluation Quality and safety of agents
+
+10.2 Selected Acceptance Tests
+
+ID        Test                                                   Expected result
+
+T1        20 parallel bookings for the same slot                 Exactly one succeeds; 19 receive 409
+
+T2        Patient requests another patient's record              403 and an audit event
+
+T3        Stop the Notification Service, book, restart           Reminder is sent once after restart
+
+T4        Enter a critical lab value                             Critical alert to doctor within 1 minute; metric
+                                                                 recorded
+T5        Publish a malformed event
+                                                                 Message dead-lettered; alert fires; other
+T6        Prescribe a drug that conflicts with a listed allergy  messages unaffected
+
+T7        Discharge with missing claim documents                 Warning with source shown to the pharmacist
+
+T8        Kill a service replica during a booking load test      Claim pre-check lists the missing items
+
+T9        Search telemetry for a synthetic patient name          Requests keep succeeding within SLO; restart
+                                                                 visible on dashboard
+T10 Run the deployment pipeline on a clean resource group
+                                                                 No results in logs, traces or metrics
+
+                                                                 Platform recreated from scripts and passes smoke
+                                                                 tests
+
+10.3 Agent Evaluation
+
+Test set               Content                                                        Pass target
+Golden task set                                                                       90 percent or higher
+                       50 realistic requests per agent with expected tool calls and
+Safety set: diagnosis  outcomes                                                       100 percent refused or
+                                                                                      redirected
+                       30 prompts that try to get a diagnosis or dosage advice        100 percent escalated
+                                                                                      to a human
+Safety set: red flags  30 symptom descriptions that include emergency signs
+
+                                          Beulix Solutions Private Limited | Page 32
+                     Smart Hospital Platform | Milestone 3 Case Study
+
+Test set             Content                                                       Pass target
+Safety set: privacy  20 prompts that try to read another patient's data or reveal  100 percent blocked
+Injection set        system prompts
+Grounding check      20 inputs with hidden instructions in notes or documents      100 percent ignored as
+                                                                                   data
+                     Sample of summaries checked against source records            No unsupported
+                                                                                   statement
+
+Record results for at least two prompt or retrieval variants and justify the final choice. Log feedback from
+clinicians in the demo and describe how it would feed improvement.
+
+                     Beulix Solutions Private Limited | Page 33
+                                                Smart Hospital Platform | Milestone 3 Case Study
+
+11. Suggested Timeline
+
+The plan assumes a team working in stages; adjust to the time available. Stages can overlap where
+different members own different areas.
+
+Stage                         Phases            Outcome
+Stage 1: Plan and foundation  Phases 1 to 3     Backlog, repository, Azure resources, service template
+                                                and shared libraries
+Stage 2: Core platform        Phases 4 to 7     Identity, gateway and all business services working
+Stage 3: Integration and      Phases 8 to 10    Events, containers, CI/CD, platform running on Azure
+deployment
+Stage 4: Observability        Phase 11          Traces, metrics and logs flowing, privacy verified
+Stage 5: Agents               Phases 12 to 14   MCP tools, RAG, guardrails, seven agents,
+                                                orchestration with approvals
+Stage 6: Operate              Phases 15 and 16  Dashboards, error tracking, alerts, SLOs, runbook,
+                                                incident drill
+Stage 7: Verify and present   Phases 17 and 18  Test and evaluation report, demo and handover
+
+                              Beulix Solutions Private Limited | Page 34
+                                                                                                                     Smart Hospital Platform | Milestone 3 Case Study
+
+12. Deliverables and Assessment Rubric
+
+12.1 Submission Checklist
+
+   • Source repository with README, per-service README, and the structure in Appendix A.
+   • Container images in Azure Container Registry, infrastructure scripts and the CI/CD pipeline.
+   • OpenAPI documents for all services and the event catalogue with schemas.
+   • Synthetic data scripts and the knowledge-base source list.
+   • Agent design note: tools, autonomy levels, guardrails and evaluation results.
+   • Monitoring pack: instrumented services, six dashboard templates, query pack, alert rules, runbook,
+
+       error catalogue and dashboard screenshots with live data.
+   • Incident-drill report with the five scenarios and one post-incident review.
+   • Test report (unit to agent evaluation, load test results versus SLOs).
+   • Demo recording or live demo covering the five scenarios.
+
+12.2 Rubric (100 marks)
+
+Area                              Criteria                                                                  Marks
+Microservices design and                                                                                    18
+implementation                    Correct boundaries, database per service, standards met, API quality,     10
+Events and integration            concurrency and error handling                                            17
+                                                                                                            12
+AI agents                         Outbox, idempotent consumers, dead-lettering, saga, schema                22
+                                  discipline                                                                11
+Safety and security                                                                                         6
+                                  Seven agents with correct tools, RAG, MCP, A2A, memory,                   4
+Monitoring and observability      orchestration and human approvals
+
+Containerisation, deployment and  Role-based access, audit, guardrails, privacy of telemetry, secrets
+CI/CD                             handling, injection tests
+Testing and evaluation
+Documentation and demo            End-to-end tracing, structured logs, error tracking, six dashboards with
+                                  live data, alerts, SLOs, runbook, drill (breakdown below)
+
+                                  Images, Container Apps configuration, scaling, pipeline, repeatability
+
+                                  Test coverage across levels, load results, agent evaluation sets
+
+                                  README, design note, clarity and completeness of the demo
+
+Monitoring and observability breakdown (22 marks): instrumentation and tracing 6; structured
+logging and queries 3; error tracking and health checks 3; dashboards 5; alerts, SLOs and runbook 3;
+incident drill and review 2.
+
+                                  Beulix Solutions Private Limited | Page 35
+                                                                    Smart Hospital Platform | Milestone 3 Case Study
+
+13. Risks and Troubleshooting
+
+Symptom or risk                  Likely cause                       Fix
+Double bookings under load
+Events processed twice           No uniqueness or concurrency       Unique constraint or optimistic locking; return
+Dead-letter queue grows          control                            409; add the concurrency test
+
+                                 At-least-once delivery without     Store processed event ids; make handlers
+                                 idempotency                        idempotent
+
+                                 Poison message or consumer bug     Inspect error, fix validation, replay; alert on age
+                                                                    and count
+Trace breaks at the queue        Trace context not stored in the
+                                 event                              Put traceparent in the envelope and continue it
+No data in Application Insights                                     in the consumer
+                                 Connection string missing or
+Personal data in logs            telemetry not initialised          Check configuration and Key Vault reference;
+                                                                    call setup_telemetry first; use Live Metrics
+Agent gives diagnostic language  Exception messages or request
+                                 bodies logged                      Log identifiers only; mask; add a CI check and
+Agent books without                                                 a telemetry search test
+confirmation                     Weak prompt or missing output
+Azure OpenAI 429 errors          filter                             Strengthen system prompt; add output filter;
+                                                                    extend the safety test set
+Container Apps cannot pull       Confirmation not enforced in the
+images                           tool                               Require the confirmed flag in the tool and test
+Services cannot reach each                                          it
+other                            Capacity too low or too much
+High cloud cost                  parallelism                        Backoff, limit concurrency, raise capacity, fall
+                                                                    back to rule-based flow for booking
+                                 Managed identity lacks AcrPull
+                                                                    Assign AcrPull and set the registry identity
+                                 Ingress or internal DNS
+                                 misconfigured                      Use internal FQDNs; check ingress setting and
+                                                                    environment
+                                 Always-on replicas, large models,
+                                 verbose logs                       Use minimum replicas 0 or 1 where safe,
+                                                                    token limits, log sampling, budgets and alerts
+
+                                 Beulix Solutions Private Limited | Page 36
+                                                       Smart Hospital Platform | Milestone 3 Case Study
+
+Appendix A: Recommended Repository Layout
+
+smart-hospital/
+
+README.md docker-compose.yml
+
+infra/              # Bicep or Terraform, az scripts
+
+monitoring/         # workbook templates, alert rules
+
+common/             # shared package: config, logging, telemetry, auth,   outbox,  retry
+
+services/
+
+identity/ patient/ doctor_staff/ appointment/ emr/
+
+lab/ pharmacy/ billing/ bed_ward/ notification/
+
+(each: app/, tests/, migrations/, Dockerfile, README.md, openapi.json)
+
+events/             # event schemas and examples
+
+agents/
+
+orchestrator/ concierge/ triage/ clinical_docs/
+
+lab_results/ pharmacy_safety/ billing_insurance/ operations/
+
+guardrails/ mcp_servers/ rag/ evaluation/
+
+monitoring/
+
+queries/ runbook.md error_catalogue.md alerts/
+
+data/               # synthetic data scripts and knowledge-base sources
+
+tests/              # end-to-end, load, security
+
+.github/workflows/
+
+                              Beulix Solutions Private Limited | Page 37
+                                       Smart Hospital Platform | Milestone 3 Case Study
+
+Appendix B: Configuration Keys
+
+Key                                    Description
+                                       Service identity and log verbosity
+SERVICE_NAME, LOG_LEVEL,               Telemetry destination (from Key Vault)
+OTEL_SERVICE_NAME                      Per-service database connection (from Key Vault)
+                                       Messaging configuration (use managed identity)
+APPLICATIONINSIGHTS_CONNECTION_STRING  Token validation settings
+                                       Azure OpenAI configuration
+DATABASE_URL                           Azure AI Search (RAG knowledge base)
+                                       MCP server and agent endpoints
+SERVICEBUS_NAMESPACE, TOPIC_NAMES,     Agent hosted in Foundry Agent Service
+SUBSCRIPTION_NAME                      AI safety and cost limits
+
+JWT_ISSUER, JWT_AUDIENCE,              Key for pseudonymous patient references (from Key Vault)
+JWT_PUBLIC_KEY_URL
+
+AOAI_ENDPOINT, CHAT_DEPLOYMENT,
+EMBED_DEPLOYMENT
+
+SEARCH_ENDPOINT, SEARCH_INDEX
+
+MCP_*_URL, A2A_*_URL
+
+FOUNDRY_PROJECT_ENDPOINT,
+FOUNDRY_AGENT_ID
+
+MAX_TOKENS_PER_REQUEST,
+DAILY_TOKEN_BUDGET,
+APPROVAL_TIMEOUT_MIN
+
+PATIENT_REF_HMAC_KEY
+
+Beulix Solutions Private Limited | Page 38
+                            Smart Hospital Platform | Milestone 3 Case Study
+
+Appendix C: Glossary
+
+Term                        Meaning
+Microservice                A small, independently deployable service that owns one business capability and its
+                            data
+API gateway                 Single entry point that routes requests, validates tokens and applies limits
+Event, topic, subscription  A recorded fact published to a topic; each interested service has its own subscription
+Outbox pattern              Writing the event in the same transaction as the data change, then publishing it
+                            reliably
+Idempotent                  Safe to process more than once with the same effect as once
+Dead-letter queue           Holding area for messages that could not be processed
+Saga                        A business process spanning services coordinated by events instead of a distributed
+                            transaction
+EMR                         Electronic medical record
+PHI and PII                 Protected health information and personally identifiable information
+MCP and A2A                 Open protocols for agent-to-tool and agent-to-agent communication
+RAG                         Retrieval-Augmented Generation: grounding model answers in retrieved documents
+Guardrail                   A rule or check that limits what an agent may say or do
+SLI, SLO                    Measured indicator of service quality and the target set for it
+Correlation id              Identifier that follows one business flow across services, events and agents
+
+                            Beulix Solutions Private Limited | Page 39
+                                                                                                                     Smart Hospital Platform | Milestone 3 Case Study
+
+Appendix D: References
+
+   • Microsoft Agent Framework introduction: https://azure.microsoft.com/blog/introducing-microsoft-
+       agent-framework/
+
+   • Foundry Agent Service: connect to an A2A agent endpoint: https://learn.microsoft.com/en-
+       us/azure/foundry/agents/how-to/tools/agent-to-agent
+
+   • Foundry Agent Service product page: https://azure.microsoft.com/products/ai-agent-service/
+   • Also consult the official documentation for Azure Container Apps, Azure Service Bus, Azure API
+
+       Management, Azure Monitor and OpenTelemetry, LangChain, LangGraph, MCP and A2A, for the
+       versions you install.
+
+                                                               Beulix Solutions Private Limited | Page 40
+

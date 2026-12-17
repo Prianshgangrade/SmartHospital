@@ -1,0 +1,156 @@
+{
+  "global_exclude_paths": [
+    "/health",
+    "/ready",
+    "/docs",
+    "/openapi.json",
+    "/redoc"
+  ],
+  "apis": [
+    {
+      "id": "identity",
+      "display_name": "Smart Hospital Identity",
+      "path": "identity",
+      "backend_env": "IDENTITY_URL",
+      "openapi": "services/identity/openapi.json",
+      "anonymous_operations": [
+        "POST /v1/auth/login",
+        "GET /.well-known/jwks.json",
+        "GET /.well-known/openid-configuration"
+      ],
+      "admin_operations": [
+        "GET /v1/users",
+        "POST /v1/users",
+        "GET /v1/users/{user_id}",
+        "PATCH /v1/users/{user_id}"
+      ],
+      "exclude_operations": [
+        "POST /v1/auth/token"
+      ]
+    },
+    {
+      "id": "patient",
+      "display_name": "Smart Hospital Patient",
+      "path": "patient",
+      "backend_env": "PATIENT_URL",
+      "openapi": "services/patient/openapi.json",
+      "anonymous_operations": [],
+      "admin_operations": [
+        "GET /v1/audit"
+      ],
+      "exclude_operations": []
+    },
+    {
+      "id": "doctor-staff",
+      "display_name": "Smart Hospital Doctor Staff",
+      "path": "doctor-staff",
+      "backend_env": "DOCTOR_STAFF_URL",
+      "openapi": "services/doctor_staff/openapi.json",
+      "anonymous_operations": [],
+      "admin_operations": [
+        "GET /v1/audit"
+      ],
+      "exclude_operations": []
+    },
+    {
+      "id": "appointment",
+      "display_name": "Smart Hospital Appointment",
+      "path": "appointment",
+      "backend_env": "APPOINTMENT_URL",
+      "openapi": "services/appointment/openapi.json",
+      "anonymous_operations": [],
+      "admin_operations": [
+        "GET /v1/audit"
+      ],
+      "exclude_operations": []
+    },
+    {
+      "id": "emr",
+      "display_name": "Smart Hospital EMR",
+      "path": "emr",
+      "backend_env": "EMR_URL",
+      "openapi": "services/emr/openapi.json",
+      "anonymous_operations": [],
+      "admin_operations": [
+        "GET /v1/audit"
+      ],
+      "exclude_operations": []
+    },
+    {
+      "id": "lab",
+      "display_name": "Smart Hospital Lab",
+      "path": "lab",
+      "backend_env": "LAB_URL",
+      "openapi": "services/lab/openapi.json",
+      "anonymous_operations": [],
+      "admin_operations": [
+        "GET /v1/audit"
+      ],
+      "exclude_operations": []
+    },
+    {
+      "id": "pharmacy",
+      "display_name": "Smart Hospital Pharmacy",
+      "path": "pharmacy",
+      "backend_env": "PHARMACY_URL",
+      "openapi": "services/pharmacy/openapi.json",
+      "anonymous_operations": [],
+      "admin_operations": [
+        "GET /v1/audit"
+      ],
+      "exclude_operations": []
+    },
+    {
+      "id": "billing",
+      "display_name": "Smart Hospital Billing",
+      "path": "billing",
+      "backend_env": "BILLING_URL",
+      "openapi": "services/billing/openapi.json",
+      "anonymous_operations": [],
+      "admin_operations": [
+        "GET /v1/audit"
+      ],
+      "exclude_operations": [
+        "POST /v1/mock-insurer/claims"
+      ]
+    },
+    {
+      "id": "bed-ward",
+      "display_name": "Smart Hospital Bed Ward",
+      "path": "bed-ward",
+      "backend_env": "BED_WARD_URL",
+      "openapi": "services/bed_ward/openapi.json",
+      "anonymous_operations": [],
+      "admin_operations": [
+        "GET /v1/audit"
+      ],
+      "exclude_operations": []
+    },
+    {
+      "id": "notification",
+      "display_name": "Smart Hospital Notification",
+      "path": "notification",
+      "backend_env": "NOTIFICATION_URL",
+      "openapi": "services/notification/openapi.json",
+      "anonymous_operations": [],
+      "admin_operations": [
+        "GET /v1/audit"
+      ],
+      "exclude_operations": []
+    },
+    {
+      "id": "orchestrator",
+      "display_name": "Smart Hospital Orchestrator",
+      "path": "orchestrator",
+      "backend_env": "ORCHESTRATOR_URL",
+      "openapi": "agents/orchestrator/openapi.json",
+      "anonymous_operations": [],
+      "admin_operations": [
+        "GET /v1/operations/brief",
+        "POST /v1/operations/brief",
+        "GET /v1/admin/token-usage"
+      ],
+      "exclude_operations": []
+    }
+  ]
+}

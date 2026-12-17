@@ -1,0 +1,8 @@
+let range = 24h;
+let svc = dynamic([]);
+// QRY-020 deployment-revision: revision per app from the replica name (`<app>--g<sha7>-<hash>-<id>`); D1-P06. AppRequests.
+AppRequests
+| where TimeGenerated > ago(range) and (array_length(svc) == 0 or AppRoleName in (svc))
+| extend revision = extract(@'^(.+?--[^-]+)', 1, AppRoleInstance)
+| summarize first_seen = min(TimeGenerated), last_seen = max(TimeGenerated), requests = count() by AppRoleName, revision
+| order by AppRoleName asc, first_seen desc

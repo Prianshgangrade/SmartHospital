@@ -1,0 +1,481 @@
+[
+  {
+    "id": "QRY-001",
+    "file": "QRY-001-failure-rate.kql",
+    "title": "failure rate",
+    "purpose": "failure rate per service (ref 1); D1-P03. AppRequests.",
+    "tables": [
+      "AppRequests"
+    ],
+    "tags": [
+      "reference"
+    ]
+  },
+  {
+    "id": "QRY-002",
+    "file": "QRY-002-p95-latency-by-operation.kql",
+    "title": "p95 latency by operation",
+    "purpose": "(ref 2); D1-P03. AppRequests.",
+    "tables": [
+      "AppRequests"
+    ],
+    "tags": [
+      "reference"
+    ]
+  },
+  {
+    "id": "QRY-003",
+    "file": "QRY-003-follow-correlation.kql",
+    "title": "follow correlation",
+    "purpose": "(ref 3); the id is the workbook text parameter `CorrelationId`. AppTraces.",
+    "tables": [
+      "AppTraces"
+    ],
+    "tags": [
+      "reference"
+    ]
+  },
+  {
+    "id": "QRY-004",
+    "file": "QRY-004-agent-runs-blocks-approvals.kql",
+    "title": "agent runs blocks approvals",
+    "purpose": "(ref 4); D5-P01. AppMetrics.",
+    "tables": [
+      "AppMetrics"
+    ],
+    "tags": [
+      "reference"
+    ]
+  },
+  {
+    "id": "QRY-005",
+    "file": "QRY-005-forbidden-by-role.kql",
+    "title": "forbidden by role",
+    "purpose": "(ref 5); D6-P02. AppTraces.",
+    "tables": [
+      "AppTraces"
+    ],
+    "tags": [
+      "reference"
+    ]
+  },
+  {
+    "id": "QRY-006",
+    "file": "QRY-006-servicebus-deadletter.kql",
+    "title": "servicebus deadletter",
+    "purpose": "(ref 6; needs the `diag` step); D4-P01. AzureMetrics.",
+    "tables": [
+      "AzureMetrics"
+    ],
+    "tags": [
+      "reference"
+    ]
+  },
+  {
+    "id": "QRY-010",
+    "file": "QRY-010-slowest-endpoints.kql",
+    "title": "slowest endpoints",
+    "purpose": "p50/p95/p99 per endpoint, calls >= 5; D2-P01. AppRequests.",
+    "tables": [
+      "AppRequests"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-011",
+    "file": "QRY-011-saga-progress.kql",
+    "title": "saga progress",
+    "purpose": "admission-to-invoice stages per `c-adm-*` correlation id (D43); D4-P06. AppTraces.",
+    "tables": [
+      "AppTraces"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-012",
+    "file": "QRY-012-approvals-waiting.kql",
+    "title": "approvals waiting",
+    "purpose": "approval tasks created and not yet decided/expired, per agent; D5-P04. AppTraces.",
+    "tables": [
+      "AppTraces"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-013",
+    "file": "QRY-013-outbox-backlog.kql",
+    "title": "outbox backlog",
+    "purpose": "pending rows and oldest age per producer (X01, X02); D4-P05. AppMetrics.",
+    "tables": [
+      "AppMetrics"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-014",
+    "file": "QRY-014-failed-work-open.kql",
+    "title": "failed work open",
+    "purpose": "open failed_work per service and kind (latest gauge value); D4-P07. AppMetrics.",
+    "tables": [
+      "AppMetrics"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-015",
+    "file": "QRY-015-critical-ack-time.kql",
+    "title": "critical ack time",
+    "purpose": "seconds from detection to acknowledgement per alert; D3-P05. AppTraces.",
+    "tables": [
+      "AppTraces"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-016",
+    "file": "QRY-016-token-cost-by-agent-day.kql",
+    "title": "token cost by agent day",
+    "purpose": "tokens and estimated cost per agent per day (prices from env via tokens); D5-P05. AppMetrics.",
+    "tables": [
+      "AppMetrics"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-017",
+    "file": "QRY-017-auth-failures-by-reason.kql",
+    "title": "auth failures by reason",
+    "purpose": "`sh.auth.failures` by reason and service; D6-P01. AppMetrics.",
+    "tables": [
+      "AppMetrics"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-018",
+    "file": "QRY-018-events-published-vs-consumed.kql",
+    "title": "events published vs consumed",
+    "purpose": "publish versus consume rate; D4-P03. AppMetrics.",
+    "tables": [
+      "AppMetrics"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-019",
+    "file": "QRY-019-oldest-message-age.kql",
+    "title": "oldest message age",
+    "purpose": "seconds per subscription (X04); D4-P02. AppMetrics.",
+    "tables": [
+      "AppMetrics"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-020",
+    "file": "QRY-020-deployment-revision.kql",
+    "title": "deployment revision",
+    "purpose": "revision per app from the replica name (`<app>--g<sha7>-<hash>-<id>`); D1-P06. AppRequests.",
+    "tables": [
+      "AppRequests"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-021",
+    "file": "QRY-021-error-codes-by-operation.kql",
+    "title": "error codes by operation",
+    "purpose": "exception count by operation and `error_code` (5.3); D2-P02. AppExceptions.",
+    "tables": [
+      "AppExceptions"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-022",
+    "file": "QRY-022-db-query-duration.kql",
+    "title": "db query duration",
+    "purpose": "`db.query` duration per service; D2-P03. AppDependencies.",
+    "tables": [
+      "AppDependencies"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-023",
+    "file": "QRY-023-dependency-failures.kql",
+    "title": "dependency failures",
+    "purpose": "outbound HTTP dependency failures; D2-P04. AppDependencies.",
+    "tables": [
+      "AppDependencies"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-024",
+    "file": "QRY-024-circuit-breaker-events.kql",
+    "title": "circuit breaker events",
+    "purpose": "circuit opens; D2-P05. AppTraces.",
+    "tables": [
+      "AppTraces"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-025",
+    "file": "QRY-025-noshow-rate.kql",
+    "title": "noshow rate",
+    "purpose": "no-show rate by department; D3-P02. AppMetrics.",
+    "tables": [
+      "AppMetrics"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-026",
+    "file": "QRY-026-stock-alerts.kql",
+    "title": "stock alerts",
+    "purpose": "stock-low log events; D3-P07. AppTraces.",
+    "tables": [
+      "AppTraces"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-027",
+    "file": "QRY-027-rag-latency-empty.kql",
+    "title": "rag latency empty",
+    "purpose": "`rag.retrieve` latency and empty-result rate; D5-P07. AppDependencies.",
+    "tables": [
+      "AppDependencies"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-028",
+    "file": "QRY-028-llm-latency-429.kql",
+    "title": "llm latency 429",
+    "purpose": "model latency and 429 rate at attempt level; D5-P06. AppDependencies, AppMetrics.",
+    "tables": [
+      "AppDependencies",
+      "AppMetrics"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-029",
+    "file": "QRY-029-agent-duration.kql",
+    "title": "agent duration",
+    "purpose": "agent duration p50/p95 from `agent.run` spans (metric histograms have no percentiles); D5-P02. AppDependencies.",
+    "tables": [
+      "AppDependencies"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-030",
+    "file": "QRY-030-gateway-401.kql",
+    "title": "gateway 401",
+    "purpose": "gateway 401/413/429 by client address (forged or expired tokens never reach services); D6-P01. AppRequests (APIM role).",
+    "tables": [
+      "AppRequests"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-031",
+    "file": "QRY-031-slo-gateway-availability.kql",
+    "title": "SLO-001 gateway-availability",
+    "purpose": "SLI query for SLO-001",
+    "tables": [
+      "AppAvailabilityResults"
+    ],
+    "tags": [
+      "slo"
+    ]
+  },
+  {
+    "id": "QRY-032",
+    "file": "QRY-032-slo-booking-fast.kql",
+    "title": "SLO-002 booking-fast",
+    "purpose": "SLI query for SLO-002",
+    "tables": [
+      "AppRequests"
+    ],
+    "tags": [
+      "slo"
+    ]
+  },
+  {
+    "id": "QRY-033",
+    "file": "QRY-033-slo-booking-success.kql",
+    "title": "SLO-003 booking-success",
+    "purpose": "SLI query for SLO-003",
+    "tables": [
+      "AppRequests"
+    ],
+    "tags": [
+      "slo"
+    ]
+  },
+  {
+    "id": "QRY-034",
+    "file": "QRY-034-slo-lab-to-emr.kql",
+    "title": "SLO-004 lab-to-emr",
+    "purpose": "SLI query for SLO-004",
+    "tables": [
+      "AppTraces"
+    ],
+    "tags": [
+      "slo"
+    ]
+  },
+  {
+    "id": "QRY-035",
+    "file": "QRY-035-slo-critical-delivery.kql",
+    "title": "SLO-005 critical-delivery",
+    "purpose": "SLI query for SLO-005",
+    "tables": [
+      "AppTraces"
+    ],
+    "tags": [
+      "slo"
+    ]
+  },
+  {
+    "id": "QRY-036",
+    "file": "QRY-036-slo-events-processed.kql",
+    "title": "SLO-006 events-processed",
+    "purpose": "SLI query for SLO-006",
+    "tables": [
+      "AppMetrics"
+    ],
+    "tags": [
+      "slo"
+    ]
+  },
+  {
+    "id": "QRY-037",
+    "file": "QRY-037-slo-agent-success.kql",
+    "title": "SLO-007 agent-success",
+    "purpose": "SLI query for SLO-007",
+    "tables": [
+      "AppMetrics"
+    ],
+    "tags": [
+      "slo"
+    ]
+  },
+  {
+    "id": "QRY-038",
+    "file": "QRY-038-slo-drill-detect.kql",
+    "title": "SLO-008 drill detect",
+    "purpose": "SLI query for SLO-008 (placeholder datatable, regenerated from slo_drills.json)",
+    "tables": [],
+    "tags": [
+      "slo"
+    ]
+  },
+  {
+    "id": "QRY-039",
+    "file": "QRY-039-slo-critical-ack.kql",
+    "title": "SLO-009 critical-ack",
+    "purpose": "SLI query for SLO-009",
+    "tables": [
+      "AppTraces"
+    ],
+    "tags": [
+      "slo"
+    ]
+  },
+  {
+    "id": "QRY-040",
+    "file": "QRY-040-restricted-access-by-role.kql",
+    "title": "restricted access by role",
+    "purpose": "audit reads/writes by role and resource type; D6-P03. AppTraces.",
+    "tables": [
+      "AppTraces"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-041",
+    "file": "QRY-041-after-hours-access.kql",
+    "title": "after hours access",
+    "purpose": "restricted access outside working hours (`after_hours` set by the audit writer, 4.3); D6-P04. AppTraces.",
+    "tables": [
+      "AppTraces"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-042",
+    "file": "QRY-042-unusual-access-volume.kql",
+    "title": "unusual access volume",
+    "purpose": "hourly audit reads per role above 3x the 7-day hourly median (minimum base 5); D6-P05. AppTraces.",
+    "tables": [
+      "AppTraces"
+    ],
+    "tags": [
+      "own"
+    ]
+  },
+  {
+    "id": "QRY-043",
+    "file": "QRY-043-audit-volume.kql",
+    "title": "audit volume",
+    "purpose": "audit-event volume per component; D6-P06. AppTraces.",
+    "tables": [
+      "AppTraces"
+    ],
+    "tags": [
+      "own"
+    ]
+  }
+]

@@ -1,0 +1,7 @@
+# Development and test tools (not installed in service images)
+pytest
+pytest-asyncio
+httpx
+ruff
+faker
+jsonschema

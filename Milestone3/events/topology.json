@@ -1,0 +1,271 @@
+{
+  "topics": {
+    "patient-events": [
+      "PatientRegistered"
+    ],
+    "appointment-events": [
+      "AppointmentBooked",
+      "AppointmentRescheduled",
+      "AppointmentCancelled",
+      "AppointmentNoShow",
+      "PatientCheckedIn"
+    ],
+    "emr-events": [
+      "LabOrdered",
+      "PrescriptionIssued",
+      "EncounterClosed"
+    ],
+    "lab-events": [
+      "LabResultReady",
+      "CriticalLabValueDetected",
+      "CriticalLabValueOverdue"
+    ],
+    "pharmacy-events": [
+      "MedicationDispensed",
+      "StockBelowReorderLevel"
+    ],
+    "bed-ward-events": [
+      "PatientAdmitted",
+      "PatientDischarged",
+      "AdmissionCancelled"
+    ],
+    "billing-events": [
+      "InvoiceGenerated",
+      "PaymentReceived"
+    ]
+  },
+  "producers": {
+    "patient-events": "patient-service",
+    "appointment-events": "appointment-service",
+    "emr-events": "emr-service",
+    "lab-events": "lab-service",
+    "pharmacy-events": "pharmacy-service",
+    "bed-ward-events": "bed-ward-service",
+    "billing-events": "billing-service"
+  },
+  "event_topic": {
+    "PatientRegistered": "patient-events",
+    "AppointmentBooked": "appointment-events",
+    "AppointmentRescheduled": "appointment-events",
+    "AppointmentCancelled": "appointment-events",
+    "AppointmentNoShow": "appointment-events",
+    "PatientCheckedIn": "appointment-events",
+    "LabOrdered": "emr-events",
+    "PrescriptionIssued": "emr-events",
+    "EncounterClosed": "emr-events",
+    "LabResultReady": "lab-events",
+    "CriticalLabValueDetected": "lab-events",
+    "CriticalLabValueOverdue": "lab-events",
+    "MedicationDispensed": "pharmacy-events",
+    "StockBelowReorderLevel": "pharmacy-events",
+    "PatientAdmitted": "bed-ward-events",
+    "PatientDischarged": "bed-ward-events",
+    "AdmissionCancelled": "bed-ward-events",
+    "InvoiceGenerated": "billing-events",
+    "PaymentReceived": "billing-events"
+  },
+  "subscriptions": [
+    {
+      "topic": "patient-events",
+      "subscription": "billing-service",
+      "event_types": [
+        "PatientRegistered"
+      ]
+    },
+    {
+      "topic": "patient-events",
+      "subscription": "emr-service",
+      "event_types": [
+        "PatientRegistered"
+      ]
+    },
+    {
+      "topic": "patient-events",
+      "subscription": "notification-service",
+      "event_types": [
+        "PatientRegistered"
+      ]
+    },
+    {
+      "topic": "appointment-events",
+      "subscription": "notification-service",
+      "event_types": [
+        "AppointmentBooked",
+        "AppointmentRescheduled",
+        "AppointmentCancelled"
+      ]
+    },
+    {
+      "topic": "appointment-events",
+      "subscription": "doctor-staff-service",
+      "event_types": [
+        "AppointmentBooked",
+        "AppointmentRescheduled",
+        "AppointmentCancelled",
+        "AppointmentNoShow"
+      ]
+    },
+    {
+      "topic": "appointment-events",
+      "subscription": "emr-service",
+      "event_types": [
+        "PatientCheckedIn"
+      ]
+    },
+    {
+      "topic": "appointment-events",
+      "subscription": "operations-agent",
+      "event_types": [
+        "AppointmentBooked",
+        "AppointmentRescheduled",
+        "AppointmentCancelled",
+        "AppointmentNoShow",
+        "PatientCheckedIn"
+      ]
+    },
+    {
+      "topic": "emr-events",
+      "subscription": "lab-service",
+      "event_types": [
+        "LabOrdered"
+      ]
+    },
+    {
+      "topic": "emr-events",
+      "subscription": "pharmacy-service",
+      "event_types": [
+        "PrescriptionIssued"
+      ]
+    },
+    {
+      "topic": "emr-events",
+      "subscription": "pharmacy-safety-agent",
+      "event_types": [
+        "PrescriptionIssued"
+      ]
+    },
+    {
+      "topic": "emr-events",
+      "subscription": "billing-service",
+      "event_types": [
+        "EncounterClosed"
+      ]
+    },
+    {
+      "topic": "emr-events",
+      "subscription": "clinical-docs-agent",
+      "event_types": [
+        "EncounterClosed"
+      ]
+    },
+    {
+      "topic": "lab-events",
+      "subscription": "emr-service",
+      "event_types": [
+        "LabResultReady"
+      ]
+    },
+    {
+      "topic": "lab-events",
+      "subscription": "billing-service",
+      "event_types": [
+        "LabResultReady"
+      ]
+    },
+    {
+      "topic": "lab-events",
+      "subscription": "notification-service",
+      "event_types": [
+        "LabResultReady",
+        "CriticalLabValueDetected",
+        "CriticalLabValueOverdue"
+      ]
+    },
+    {
+      "topic": "lab-events",
+      "subscription": "lab-results-agent",
+      "event_types": [
+        "LabResultReady",
+        "CriticalLabValueDetected"
+      ]
+    },
+    {
+      "topic": "pharmacy-events",
+      "subscription": "billing-service",
+      "event_types": [
+        "MedicationDispensed"
+      ]
+    },
+    {
+      "topic": "pharmacy-events",
+      "subscription": "emr-service",
+      "event_types": [
+        "MedicationDispensed"
+      ]
+    },
+    {
+      "topic": "pharmacy-events",
+      "subscription": "notification-service",
+      "event_types": [
+        "StockBelowReorderLevel"
+      ]
+    },
+    {
+      "topic": "pharmacy-events",
+      "subscription": "operations-agent",
+      "event_types": [
+        "StockBelowReorderLevel"
+      ]
+    },
+    {
+      "topic": "bed-ward-events",
+      "subscription": "billing-service",
+      "event_types": [
+        "PatientAdmitted",
+        "PatientDischarged",
+        "AdmissionCancelled"
+      ]
+    },
+    {
+      "topic": "bed-ward-events",
+      "subscription": "emr-service",
+      "event_types": [
+        "PatientAdmitted",
+        "PatientDischarged",
+        "AdmissionCancelled"
+      ]
+    },
+    {
+      "topic": "bed-ward-events",
+      "subscription": "notification-service",
+      "event_types": [
+        "PatientAdmitted",
+        "PatientDischarged"
+      ]
+    },
+    {
+      "topic": "bed-ward-events",
+      "subscription": "operations-agent",
+      "event_types": [
+        "PatientAdmitted",
+        "PatientDischarged",
+        "AdmissionCancelled"
+      ]
+    },
+    {
+      "topic": "billing-events",
+      "subscription": "notification-service",
+      "event_types": [
+        "InvoiceGenerated",
+        "PaymentReceived"
+      ]
+    },
+    {
+      "topic": "billing-events",
+      "subscription": "billing-insurance-agent",
+      "event_types": [
+        "InvoiceGenerated"
+      ]
+    }
+  ]
+}

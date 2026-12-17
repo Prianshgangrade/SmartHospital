@@ -1,0 +1,26 @@
+{
+  "id": "ALR-005",
+  "name": "event-backlog",
+  "title": "Event backlog",
+  "kind": "scheduled_query",
+  "severity": 2,
+  "window": "PT5M",
+  "frequency": "PT1M",
+  "runbook": "monitoring/runbook.md#alr-005-event-backlog",
+  "description": "sh.events.oldest_age_s > 120 s on a critical subscription (emr-events/lab-service, emr-events/pharmacy-service, lab-events/emr-service, lab-events/notification-service).",
+  "tags": {
+    "project": "smarthospital"
+  },
+  "action_group": "__ACTION_GROUP_ID__",
+  "rules": [
+    {
+      "suffix": null,
+      "scope": "__LAW_ID__",
+      "query": "AppMetrics | where TimeGenerated > ago(5m) and Name == 'sh.events.oldest_age_s'\n| extend sub = strcat(tostring(Properties.topic), '/', tostring(Properties.subscription))\n| where sub in ('emr-events/lab-service', 'emr-events/pharmacy-service', 'lab-events/emr-service', 'lab-events/notification-service')\n| summarize age_s = max(Sum / ItemCount) by sub",
+      "operator": "GreaterThan",
+      "threshold": 120,
+      "aggregation": "Maximum",
+      "split_by": "sub"
+    }
+  ]
+}

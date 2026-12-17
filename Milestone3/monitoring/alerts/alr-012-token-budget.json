@@ -1,0 +1,26 @@
+{
+  "id": "ALR-012",
+  "name": "token-budget",
+  "title": "Daily token or cost budget",
+  "kind": "scheduled_query",
+  "severity": 3,
+  "window": "P1D",
+  "frequency": "PT1H",
+  "runbook": "monitoring/runbook.md#alr-012-token-budget",
+  "description": "Any agent daily chat tokens > DAILY_TOKEN_BUDGET, or total estimated daily cost > DAILY_COST_BUDGET.",
+  "tags": {
+    "project": "smarthospital"
+  },
+  "action_group": "__ACTION_GROUP_ID__",
+  "rules": [
+    {
+      "suffix": null,
+      "scope": "__LAW_ID__",
+      "query": "let price = datatable(kind: string, per1k: real) ['prompt', __PRICE_PROMPT_PER_1K__, 'completion', __PRICE_COMPLETION_PER_1K__, 'embedding', __PRICE_EMBED_PER_1K__];\nAppMetrics | where TimeGenerated > startofday(now()) and Name == 'sh.llm.tokens'\n| extend agent = tostring(Properties.agent), kind = tostring(Properties.kind)\n| summarize tokens = sum(Sum) by agent, kind | lookup price on kind\n| extend cost = tokens / 1000.0 * per1k\n| summarize chat_tokens = sumif(tokens, kind != 'embedding'), cost = sum(cost) by agent\n| summarize over = countif(chat_tokens > __DAILY_TOKEN_BUDGET__), total_cost = sum(cost)\n| where over > 0 or total_cost > __DAILY_COST_BUDGET__",
+      "operator": "GreaterThan",
+      "threshold": 0,
+      "aggregation": "Count",
+      "split_by": null
+    }
+  ]
+}

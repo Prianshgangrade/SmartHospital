@@ -1,0 +1,244 @@
+{
+ "version": "Notebook/1.0",
+ "items": [
+  {
+   "type": 1,
+   "name": "title",
+   "content": {
+    "json": "**title Agents and LLM**\n\nSmart Hospital Platform workbook. Template with __TOKENS__ replaced by monitoring/apply.py. Synthetic data only; no patient identifiers in any panel."
+   }
+  },
+  {
+   "type": 9,
+   "content": {
+    "version": "KqlParameterItem/1.0",
+    "parameters": [
+     {
+      "id": "p-time",
+      "version": "KqlParameterItem/1.0",
+      "name": "TimeRange",
+      "label": "Time range",
+      "type": 4,
+      "isRequired": true,
+      "value": {
+       "durationMs": 86400000
+      },
+      "typeSettings": {
+       "selectableValues": [
+        {
+         "durationMs": 3600000
+        },
+        {
+         "durationMs": 21600000
+        },
+        {
+         "durationMs": 86400000
+        },
+        {
+         "durationMs": 604800000
+        },
+        {
+         "durationMs": 2592000000
+        }
+       ],
+       "allowCustom": false
+      }
+     },
+     {
+      "id": "p-svc",
+      "version": "KqlParameterItem/1.0",
+      "name": "Service",
+      "label": "Service",
+      "type": 2,
+      "isRequired": false,
+      "multiSelect": true,
+      "quote": "'",
+      "delimiter": ",",
+      "selectAllValue": "",
+      "value": [
+       "value::all"
+      ],
+      "typeSettings": {
+       "additionalResourceOptions": [
+        "value::all"
+       ],
+       "showDefault": false
+      },
+      "jsonData": "[{\"value\": \"appointment-service\", \"label\": \"appointment-service\"}, {\"value\": \"identity-service\", \"label\": \"identity-service\"}, {\"value\": \"patient-service\", \"label\": \"patient-service\"}, {\"value\": \"doctor-staff-service\", \"label\": \"doctor-staff-service\"}, {\"value\": \"bed-ward-service\", \"label\": \"bed-ward-service\"}, {\"value\": \"emr-service\", \"label\": \"emr-service\"}, {\"value\": \"lab-service\", \"label\": \"lab-service\"}, {\"value\": \"pharmacy-service\", \"label\": \"pharmacy-service\"}, {\"value\": \"billing-service\", \"label\": \"billing-service\"}, {\"value\": \"notification-service\", \"label\": \"notification-service\"}, {\"value\": \"concierge-agent\", \"label\": \"concierge-agent\"}, {\"value\": \"triage-agent\", \"label\": \"triage-agent\"}, {\"value\": \"clinical-docs-agent\", \"label\": \"clinical-docs-agent\"}, {\"value\": \"lab-results-agent\", \"label\": \"lab-results-agent\"}, {\"value\": \"pharmacy-safety-agent\", \"label\": \"pharmacy-safety-agent\"}, {\"value\": \"billing-insurance-agent\", \"label\": \"billing-insurance-agent\"}, {\"value\": \"operations-agent\", \"label\": \"operations-agent\"}, {\"value\": \"appointment-mcp\", \"label\": \"appointment-mcp\"}, {\"value\": \"patient-lite-mcp\", \"label\": \"patient-lite-mcp\"}, {\"value\": \"emr-read-mcp\", \"label\": \"emr-read-mcp\"}, {\"value\": \"lab-mcp\", \"label\": \"lab-mcp\"}, {\"value\": \"pharmacy-mcp\", \"label\": \"pharmacy-mcp\"}, {\"value\": \"billing-mcp\", \"label\": \"billing-mcp\"}, {\"value\": \"operations-metrics-mcp\", \"label\": \"operations-metrics-mcp\"}, {\"value\": \"orchestrator\", \"label\": \"orchestrator\"}]"
+     },
+     {
+      "id": "p-bin",
+      "version": "KqlParameterItem/1.0",
+      "name": "Bin",
+      "label": "Bin (5m <= 6h, 1h <= 24h, else 1d)",
+      "type": 2,
+      "isRequired": true,
+      "value": "1h",
+      "jsonData": "[{\"value\": \"5m\", \"label\": \"5m\"}, {\"value\": \"1h\", \"label\": \"1h\"}, {\"value\": \"1d\", \"label\": \"1d\"}]"
+     }
+    ],
+    "style": "pills",
+    "queryType": 0
+   },
+   "name": "parameters"
+  },
+  {
+   "type": 3,
+   "name": "D5-P01",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppMetrics\n| where TimeGenerated > ago(range) and Name in ('sh.agent.runs', 'sh.agent.guardrail_blocks', 'sh.agent.approvals')\n| summarize total = sum(Sum) by Name, agent = tostring(Properties.agent), detail = coalesce(tostring(Properties.status), tostring(Properties.outcome), tostring(Properties.rule)), bin(TimeGenerated, 1h)",
+    "size": 1,
+    "title": "D5-P01 Runs by agent and status",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "barchart",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D5-P02",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppDependencies\n| where TimeGenerated > ago(range) and Name == 'agent.run'\n| summarize p50 = percentile(DurationMs, 50), p95 = percentile(DurationMs, 95), runs = count() by agent = tostring(Properties.agent), bin(TimeGenerated, 1h)",
+    "size": 1,
+    "title": "D5-P02 Duration p50 and p95",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "timechart",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D5-P03",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppMetrics\n| where TimeGenerated > ago(range) and Name == 'sh.agent.guardrail_blocks' and (array_length(svc) == 0 or AppRoleName in (svc))\n| summarize n = sum(Sum) by bin(TimeGenerated, {Bin}), rule = tostring(Properties.rule)",
+    "size": 1,
+    "title": "D5-P03 Guardrail blocks by rule",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "barchart",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D5-P04",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppMetrics\n| where TimeGenerated > ago(range) and Name == 'sh.agent.approvals' and (array_length(svc) == 0 or AppRoleName in (svc))\n| summarize n = sum(Sum) by bin(TimeGenerated, {Bin}), outcome = tostring(Properties.outcome)",
+    "size": 1,
+    "title": "D5-P04 Approvals by outcome",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "barchart",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D5-P04b",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppMetrics\n| where TimeGenerated > ago(range) and Name == 'sh.agent.approval_wait_ms' and (array_length(svc) == 0 or AppRoleName in (svc))\n| summarize n = sum(Sum) / sum(ItemCount) by bin(TimeGenerated, {Bin}), agent = tostring(Properties.agent)",
+    "size": 1,
+    "title": "D5-P04b Approval wait (avg ms) by agent",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "barchart",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D5-P04c",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppTraces\n| where TimeGenerated > ago(range) and Message in ('approval.created', 'approval.decided', 'approval.expired')\n| extend task = tostring(Properties.task_id), agent = tostring(Properties.agent)\n| summarize created = min(iff(Message == 'approval.created', TimeGenerated, datetime(null))), closed = max(iff(Message != 'approval.created', TimeGenerated, datetime(null))) by task, agent\n| where isnull(closed)\n| extend waiting_min = datetime_diff('minute', now(), created)\n| summarize waiting = count(), oldest_min = max(waiting_min) by agent",
+    "size": 1,
+    "title": "D5-P04c Approvals waiting now",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "table",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D5-P05",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nlet price = datatable(kind: string, per1k: real) ['prompt', __PRICE_PROMPT_PER_1K__, 'completion', __PRICE_COMPLETION_PER_1K__, 'embedding', __PRICE_EMBED_PER_1K__];\nAppMetrics\n| where TimeGenerated > ago(range) and Name == 'sh.llm.tokens'\n| extend agent = tostring(Properties.agent), kind = tostring(Properties.kind)\n| summarize tokens = sum(Sum) by agent, kind, day = bin(TimeGenerated, 1d)\n| lookup price on kind\n| extend est_cost = tokens / 1000.0 * per1k\n| summarize tokens = sum(tokens), est_cost = sum(est_cost) by agent, day",
+    "size": 1,
+    "title": "D5-P05 Tokens and estimated cost per agent and day",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "barchart",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D5-P06",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nlet calls = AppDependencies | where TimeGenerated > ago(range) and Name == 'llm.call' | summarize calls = count(), p95_ms = percentile(DurationMs, 95) by bin(TimeGenerated, 1h);\nlet errs = AppMetrics | where TimeGenerated > ago(range) and Name == 'sh.llm.errors' and tostring(Properties.code) == '429' | summarize e429 = sum(Sum) by bin(TimeGenerated, 1h);\ncalls | join kind=leftouter errs on TimeGenerated\n| extend rate_429 = iff(calls == 0, 0.0, coalesce(e429, 0.0) / calls)\n| project TimeGenerated, calls, p95_ms, rate_429",
+    "size": 1,
+    "title": "D5-P06 Model latency and 429 rate",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "timechart",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D5-P07",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppDependencies\n| where TimeGenerated > ago(range) and Name == 'rag.retrieve'\n| summarize p95_ms = percentile(DurationMs, 95), calls = count(), empty = countif(toint(Properties.hits) == 0) by bin(TimeGenerated, 1h)\n| extend empty_rate = todouble(empty) / calls",
+    "size": 1,
+    "title": "D5-P07 RAG latency and empty-result rate",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "timechart",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  }
+ ],
+ "isLocked": false,
+ "fallbackResourceIds": [
+  "__APPI_ID__"
+ ],
+ "$schema": "https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json"
+}

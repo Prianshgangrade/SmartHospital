@@ -1,0 +1,44 @@
+# secrets - never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+.secrets/
+
+# python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# local work and scratch
+.work/
+.tmp/
+*.log
+harness/_fragments/
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+node_modules/
+
+# generated env and build outputs (added by scaffold; .env.* above already covers .env.generated)
+.env.generated
+.env.local
+*.egg-info/
+dist/
+build/
+.coverage.*
+.work/
+infra/.state/

@@ -1,0 +1,6 @@
+let range = 24h;
+let svc = dynamic([]);
+// QRY-004 agent-runs-blocks-approvals: (ref 4); D5-P01. AppMetrics.
+AppMetrics
+| where TimeGenerated > ago(range) and Name in ('sh.agent.runs', 'sh.agent.guardrail_blocks', 'sh.agent.approvals')
+| summarize total = sum(Sum) by Name, agent = tostring(Properties.agent), detail = coalesce(tostring(Properties.status), tostring(Properties.outcome), tostring(Properties.rule)), bin(TimeGenerated, 1h)

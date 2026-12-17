@@ -1,0 +1,45 @@
+{
+  "named_values": [
+    {
+      "id": "jwt-issuer",
+      "display_name": "jwt-issuer",
+      "env": "JWT_ISSUER",
+      "default": "smarthospital-identity",
+      "secret": false
+    },
+    {
+      "id": "jwt-audience",
+      "display_name": "jwt-audience",
+      "env": "JWT_AUDIENCE",
+      "default": "smarthospital-api",
+      "secret": false
+    },
+    {
+      "id": "openid-config-url",
+      "display_name": "openid-config-url",
+      "env": "OPENID_CONFIG_URL",
+      "template": "${IDENTITY_URL}/.well-known/openid-configuration",
+      "secret": false
+    },
+    {
+      "id": "max-request-bytes",
+      "display_name": "max-request-bytes",
+      "env": "MAX_REQUEST_BYTES",
+      "default": "1048576",
+      "secret": false
+    },
+    {
+      "id": "rate-limit-per-min",
+      "display_name": "rate-limit-per-min",
+      "env": "RATE_LIMIT_PER_MIN",
+      "default": "120",
+      "secret": false
+    },
+    {
+      "id": "gateway-shared-key",
+      "display_name": "gateway-shared-key",
+      "keyvault_secret": "gateway-shared-key",
+      "secret": true
+    }
+  ]
+}

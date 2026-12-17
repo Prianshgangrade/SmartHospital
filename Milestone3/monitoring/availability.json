@@ -1,0 +1,37 @@
+{
+  "tests": [
+    {
+      "name": "avail-gateway",
+      "kind": "standard",
+      "url": "__GATEWAY_URL__/identity/.well-known/openid-configuration",
+      "method": "GET",
+      "headers": {},
+      "expected_status": 200,
+      "content_must_contain": "jwks_uri",
+      "frequency_sec": 300,
+      "timeout_sec": 30,
+      "locations": "__AVAIL_LOCATIONS__ (default us-va-ash-azr,emea-nl-ams-azr)",
+      "tags": {
+        "project": "smarthospital"
+      }
+    },
+    {
+      "name": "avail-search-slots",
+      "kind": "standard",
+      "url": "__GATEWAY_URL__/appointment/v1/appointments/slots?department_id=__FIRST_DEPARTMENT__&from=__FROM_DATE__&to=__TO_DATE__",
+      "method": "GET",
+      "headers": {
+        "Authorization": "Bearer __PROBE_TOKEN__"
+      },
+      "expected_status": 200,
+      "content_must_contain": "items",
+      "frequency_sec": 300,
+      "timeout_sec": 30,
+      "locations": "__AVAIL_LOCATIONS__",
+      "tags": {
+        "project": "smarthospital"
+      }
+    }
+  ],
+  "notes": "apply_monitoring.sh avail logs in as synthetic-monitor (ttl_days) and rewrites __PROBE_TOKEN__ and the dates; re-run at least weekly."
+}

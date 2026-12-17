@@ -1,0 +1,6 @@
+let range = 24h;
+let svc = dynamic([]);
+// QRY-024 circuit-breaker-events: circuit opens; D2-P05. AppTraces.
+AppTraces
+| where TimeGenerated > ago(range) and Message == 'circuit.open' and (array_length(svc) == 0 or AppRoleName in (svc))
+| summarize opens = count() by AppRoleName, target = tostring(Properties.target), bin(TimeGenerated, 15m)

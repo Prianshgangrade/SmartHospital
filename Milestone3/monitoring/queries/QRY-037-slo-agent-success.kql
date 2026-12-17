@@ -1,0 +1,5 @@
+let range = 7d;
+let svc = dynamic([]);
+// QRY-037 (SLO-007)
+AppMetrics | where TimeGenerated > ago(range) and Name == 'sh.agent.runs'
+| summarize good = sumif(Sum, tostring(Properties.status) in ('ok', 'blocked')), valid = sum(Sum) | extend sli = iff(valid == 0, 1.0, good / valid)

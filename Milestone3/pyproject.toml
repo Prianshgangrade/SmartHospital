@@ -1,0 +1,50 @@
+[project]
+name = "smart-hospital-platform"
+version = "0.1.0"
+description = "Milestone 3 training capstone: Smart Hospital Platform (synthetic data only)"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [".work", ".venv", "docs", "data/kb", "tests/fixtures"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "SIM"]
+ignore = [
+  "UP042",  # keep (str, Enum) classes as the contracts define them
+  "B008",   # FastAPI Depends(...) in argument defaults
+  "S101",   # assert is fine in tests and invariants
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S", "E741", "E702", "E731"]
+"tests/**" = ["S", "E741", "E702", "E731"]
+"data/**" = ["S311"]          # Faker-seeded random is intentional for synthetic data
+"scripts/**" = ["S603", "S607"]
+"harness/**" = ["S603", "S607"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+addopts = "--import-mode=importlib -ra"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+strict_markers = true
+testpaths = [
+  "common",
+  "events",
+  "services",
+  "mcp_servers",
+  "agents",
+  "guardrails",
+  "rag",
+  "evaluation",
+  "data",
+  "tools",
+  "experiments",
+  "tests",
+]
+markers = [
+  "azure: needs live Azure resources of .env and `az login` (run with -m azure)",
+  "e2e: needs the deployed platform reachable through GATEWAY_URL (run with -m e2e)",
+]

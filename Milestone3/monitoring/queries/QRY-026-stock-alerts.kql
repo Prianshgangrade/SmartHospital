@@ -1,0 +1,7 @@
+let range = 7d;
+let svc = dynamic([]);
+// QRY-026 stock-alerts: stock-low log events; D3-P07. AppTraces.
+AppTraces
+| where TimeGenerated > ago(range) and Message == 'stock.low'
+| project TimeGenerated, resource_id = tostring(Properties.resource_id), event_id = tostring(Properties.event_id)
+| order by TimeGenerated desc

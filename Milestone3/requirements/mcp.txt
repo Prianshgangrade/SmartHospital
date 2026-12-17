@@ -1,0 +1,4 @@
+-r base.txt
+mcp==1.30.0
+sse-starlette==4.0.1
+python-multipart==0.0.35

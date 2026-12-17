@@ -1,0 +1,19 @@
+{
+  "event_id": "3f1d6a52-8c0e-4b7a-9d21-5a6e0c7b1f18",
+  "event_type": "InvoiceGenerated",
+  "event_version": 1,
+  "occurred_at": "2026-12-17T09:15:00Z",
+  "producer": "billing-service",
+  "correlation_id": "c-ex0018",
+  "traceparent": "00-8f2c4d1e9a7b4c3d8e5f6a7b8c9d0e91-3b7a9c1d5e2f4a60-01",
+  "patient_ref": "p_7f3a91c2e4b8",
+  "data": {
+    "invoice_id": "INV-1001",
+    "patient_id": "P-1015",
+    "encounter_id": null,
+    "admission_id": "ADM-1001",
+    "type": "ipd",
+    "total_minor": 600000,
+    "currency": "INR"
+  }
+}

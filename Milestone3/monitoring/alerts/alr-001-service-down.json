@@ -1,0 +1,134 @@
+{
+  "id": "ALR-001",
+  "name": "service-down",
+  "title": "Service or gateway down",
+  "kind": "scheduled_query+metric",
+  "severity": 1,
+  "window": "PT10M",
+  "frequency": "PT5M",
+  "runbook": "monitoring/runbook.md#alr-001-service-down",
+  "description": "Availability test failed from >= 2 locations, or a min-replica-1 app has Replicas average < 1.",
+  "tags": {
+    "project": "smarthospital"
+  },
+  "action_group": "__ACTION_GROUP_ID__",
+  "rules": [
+    {
+      "suffix": "avail",
+      "scope": "__LAW_ID__",
+      "query": "AppAvailabilityResults | where TimeGenerated > ago(10m) and Success == false\n| summarize locations = dcount(Location) by Name",
+      "operator": "GreaterThanOrEqual",
+      "threshold": 2,
+      "aggregation": "Maximum",
+      "split_by": "Name"
+    },
+    {
+      "suffix": "appointment-service",
+      "scope": "containerapp:appointment-service",
+      "metric": "Replicas",
+      "operator": "LessThan",
+      "threshold": 1,
+      "aggregation": "Average",
+      "split_by": null
+    },
+    {
+      "suffix": "identity-service",
+      "scope": "containerapp:identity-service",
+      "metric": "Replicas",
+      "operator": "LessThan",
+      "threshold": 1,
+      "aggregation": "Average",
+      "split_by": null
+    },
+    {
+      "suffix": "patient-service",
+      "scope": "containerapp:patient-service",
+      "metric": "Replicas",
+      "operator": "LessThan",
+      "threshold": 1,
+      "aggregation": "Average",
+      "split_by": null
+    },
+    {
+      "suffix": "doctor-staff-service",
+      "scope": "containerapp:doctor-staff-service",
+      "metric": "Replicas",
+      "operator": "LessThan",
+      "threshold": 1,
+      "aggregation": "Average",
+      "split_by": null
+    },
+    {
+      "suffix": "bed-ward-service",
+      "scope": "containerapp:bed-ward-service",
+      "metric": "Replicas",
+      "operator": "LessThan",
+      "threshold": 1,
+      "aggregation": "Average",
+      "split_by": null
+    },
+    {
+      "suffix": "emr-service",
+      "scope": "containerapp:emr-service",
+      "metric": "Replicas",
+      "operator": "LessThan",
+      "threshold": 1,
+      "aggregation": "Average",
+      "split_by": null
+    },
+    {
+      "suffix": "lab-service",
+      "scope": "containerapp:lab-service",
+      "metric": "Replicas",
+      "operator": "LessThan",
+      "threshold": 1,
+      "aggregation": "Average",
+      "split_by": null
+    },
+    {
+      "suffix": "pharmacy-service",
+      "scope": "containerapp:pharmacy-service",
+      "metric": "Replicas",
+      "operator": "LessThan",
+      "threshold": 1,
+      "aggregation": "Average",
+      "split_by": null
+    },
+    {
+      "suffix": "billing-service",
+      "scope": "containerapp:billing-service",
+      "metric": "Replicas",
+      "operator": "LessThan",
+      "threshold": 1,
+      "aggregation": "Average",
+      "split_by": null
+    },
+    {
+      "suffix": "notification-service",
+      "scope": "containerapp:notification-service",
+      "metric": "Replicas",
+      "operator": "LessThan",
+      "threshold": 1,
+      "aggregation": "Average",
+      "split_by": null
+    },
+    {
+      "suffix": "orchestrator",
+      "scope": "containerapp:orchestrator",
+      "metric": "Replicas",
+      "operator": "LessThan",
+      "threshold": 1,
+      "aggregation": "Average",
+      "split_by": null
+    },
+    {
+      "suffix": "concierge-agent",
+      "scope": "containerapp:concierge-agent",
+      "metric": "Replicas",
+      "operator": "LessThan",
+      "threshold": 1,
+      "aggregation": "Average",
+      "split_by": null
+    }
+  ]
+}

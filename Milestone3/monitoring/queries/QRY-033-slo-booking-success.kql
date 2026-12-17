@@ -1,0 +1,5 @@
+let range = 30d;
+let svc = dynamic([]);
+// QRY-033 (SLO-003)
+AppRequests | where TimeGenerated > ago(range) and AppRoleName == 'appointment-service' and Name == 'POST /v1/appointments'
+| summarize good = countif(toint(ResultCode) < 500), valid = count() | extend sli = todouble(good) / valid

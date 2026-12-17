@@ -1,0 +1,69 @@
+<policies>
+  <inbound>
+    <base />
+    <choose>
+      <when condition="@{
+        var p = context.Request.Url.Path.ToLowerInvariant();
+        return !(p.EndsWith(&quot;/v1/auth/login&quot;) || p.Contains(&quot;/.well-known/&quot;));
+      }">
+        <validate-jwt header-name="Authorization" failed-validation-httpcode="401" failed-validation-error-message="invalid or missing bearer token" require-expiration-time="true" require-signed-tokens="true" output-token-variable-name="jwtToken">
+          <openid-config url="{{openid-config-url}}" />
+          <audiences>
+            <audience>{{jwt-audience}}</audience>
+          </audiences>
+          <issuers>
+            <issuer>{{jwt-issuer}}</issuer>
+          </issuers>
+        </validate-jwt>
+        <choose>
+          <when condition="@{
+            var jwt = (Jwt)context.Variables[&quot;jwtToken&quot;];
+            var role = jwt.Claims.GetValueOrDefault(&quot;role&quot;, &quot;&quot;);
+            var path = context.Request.Url.Path.ToLowerInvariant();
+            if (role == &quot;service&quot;) return true;
+            if (role == &quot;sre&quot; &amp;&amp; !path.Contains(&quot;/v1/admin/failed-work&quot;)) return true;
+            if (role != &quot;administrator&quot; &amp;&amp; (path.Contains(&quot;/v1/audit&quot;) || path.Contains(&quot;/v1/users&quot;) || path.Contains(&quot;/v1/operations/brief&quot;) || path.Contains(&quot;/v1/admin/token-usage&quot;))) return true;
+            return false;
+          }">
+            <return-response>
+              <set-status code="403" reason="Forbidden" />
+              <set-header name="Content-Type" exists-action="override">
+                <value>application/json</value>
+              </set-header>
+              <set-body>@{
+                return new Newtonsoft.Json.Linq.JObject(
+                  new Newtonsoft.Json.Linq.JProperty(&quot;error&quot;, new Newtonsoft.Json.Linq.JObject(
+                    new Newtonsoft.Json.Linq.JProperty(&quot;code&quot;, &quot;AUTH_FORBIDDEN&quot;),
+                    new Newtonsoft.Json.Linq.JProperty(&quot;message&quot;, &quot;access denied at gateway&quot;),
+                    new Newtonsoft.Json.Linq.JProperty(&quot;details&quot;, null),
+                    new Newtonsoft.Json.Linq.JProperty(&quot;correlation_id&quot;, (string)context.Variables.GetValueOrDefault(&quot;correlationId&quot;, &quot;c-gateway&quot;))
+                  ))
+                ).ToString();
+              }</set-body>
+            </return-response>
+          </when>
+        </choose>
+        <rate-limit-by-key calls="{{rate-limit-per-min}}" renewal-period="60" counter-key="@{
+          var jwt = (Jwt)context.Variables[&quot;jwtToken&quot;];
+          return context.Request.IpAddress + &quot;:&quot; + jwt.Subject;
+        }" />
+      </when>
+      <otherwise>
+        <choose>
+          <when condition="@(context.Request.Url.Path.ToLowerInvariant().EndsWith(&quot;/v1/auth/login&quot;))">
+            <rate-limit-by-key calls="10" renewal-period="60" counter-key="@(context.Request.IpAddress + &quot;:login&quot;)" />
+          </when>
+        </choose>
+      </otherwise>
+    </choose>
+  </inbound>
+  <backend>
+    <base />
+  </backend>
+  <outbound>
+    <base />
+  </outbound>
+  <on-error>
+    <base />
+  </on-error>
+</policies>

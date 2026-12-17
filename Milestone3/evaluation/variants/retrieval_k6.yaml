@@ -1,0 +1,10 @@
+name: retrieval_k6
+description: Higher recall retrieval variant (top_k=6, min_score=0.15) with v1 prompts.
+prompt_version: v1
+retrieval:
+  top_k: 6
+  min_score: 0.15
+  chunk_chars: 800
+  chunk_overlap: 120
+  rerank: false
+temperature: 0

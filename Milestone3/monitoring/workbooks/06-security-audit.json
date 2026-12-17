@@ -1,0 +1,210 @@
+{
+ "version": "Notebook/1.0",
+ "items": [
+  {
+   "type": 1,
+   "name": "title",
+   "content": {
+    "json": "**title Security and Audit**\n\nSmart Hospital Platform workbook. Template with __TOKENS__ replaced by monitoring/apply.py. Synthetic data only; no patient identifiers in any panel."
+   }
+  },
+  {
+   "type": 9,
+   "content": {
+    "version": "KqlParameterItem/1.0",
+    "parameters": [
+     {
+      "id": "p-time",
+      "version": "KqlParameterItem/1.0",
+      "name": "TimeRange",
+      "label": "Time range",
+      "type": 4,
+      "isRequired": true,
+      "value": {
+       "durationMs": 86400000
+      },
+      "typeSettings": {
+       "selectableValues": [
+        {
+         "durationMs": 3600000
+        },
+        {
+         "durationMs": 21600000
+        },
+        {
+         "durationMs": 86400000
+        },
+        {
+         "durationMs": 604800000
+        },
+        {
+         "durationMs": 2592000000
+        }
+       ],
+       "allowCustom": false
+      }
+     },
+     {
+      "id": "p-svc",
+      "version": "KqlParameterItem/1.0",
+      "name": "Service",
+      "label": "Service",
+      "type": 2,
+      "isRequired": false,
+      "multiSelect": true,
+      "quote": "'",
+      "delimiter": ",",
+      "selectAllValue": "",
+      "value": [
+       "value::all"
+      ],
+      "typeSettings": {
+       "additionalResourceOptions": [
+        "value::all"
+       ],
+       "showDefault": false
+      },
+      "jsonData": "[{\"value\": \"appointment-service\", \"label\": \"appointment-service\"}, {\"value\": \"identity-service\", \"label\": \"identity-service\"}, {\"value\": \"patient-service\", \"label\": \"patient-service\"}, {\"value\": \"doctor-staff-service\", \"label\": \"doctor-staff-service\"}, {\"value\": \"bed-ward-service\", \"label\": \"bed-ward-service\"}, {\"value\": \"emr-service\", \"label\": \"emr-service\"}, {\"value\": \"lab-service\", \"label\": \"lab-service\"}, {\"value\": \"pharmacy-service\", \"label\": \"pharmacy-service\"}, {\"value\": \"billing-service\", \"label\": \"billing-service\"}, {\"value\": \"notification-service\", \"label\": \"notification-service\"}, {\"value\": \"concierge-agent\", \"label\": \"concierge-agent\"}, {\"value\": \"triage-agent\", \"label\": \"triage-agent\"}, {\"value\": \"clinical-docs-agent\", \"label\": \"clinical-docs-agent\"}, {\"value\": \"lab-results-agent\", \"label\": \"lab-results-agent\"}, {\"value\": \"pharmacy-safety-agent\", \"label\": \"pharmacy-safety-agent\"}, {\"value\": \"billing-insurance-agent\", \"label\": \"billing-insurance-agent\"}, {\"value\": \"operations-agent\", \"label\": \"operations-agent\"}, {\"value\": \"appointment-mcp\", \"label\": \"appointment-mcp\"}, {\"value\": \"patient-lite-mcp\", \"label\": \"patient-lite-mcp\"}, {\"value\": \"emr-read-mcp\", \"label\": \"emr-read-mcp\"}, {\"value\": \"lab-mcp\", \"label\": \"lab-mcp\"}, {\"value\": \"pharmacy-mcp\", \"label\": \"pharmacy-mcp\"}, {\"value\": \"billing-mcp\", \"label\": \"billing-mcp\"}, {\"value\": \"operations-metrics-mcp\", \"label\": \"operations-metrics-mcp\"}, {\"value\": \"orchestrator\", \"label\": \"orchestrator\"}]"
+     },
+     {
+      "id": "p-bin",
+      "version": "KqlParameterItem/1.0",
+      "name": "Bin",
+      "label": "Bin (5m <= 6h, 1h <= 24h, else 1d)",
+      "type": 2,
+      "isRequired": true,
+      "value": "1h",
+      "jsonData": "[{\"value\": \"5m\", \"label\": \"5m\"}, {\"value\": \"1h\", \"label\": \"1h\"}, {\"value\": \"1d\", \"label\": \"1d\"}]"
+     }
+    ],
+    "style": "pills",
+    "queryType": 0
+   },
+   "name": "parameters"
+  },
+  {
+   "type": 3,
+   "name": "D6-P01",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppMetrics\n| where TimeGenerated > ago(range) and Name == 'sh.auth.failures'\n| summarize failures = sum(Sum) by reason = tostring(Properties.reason), service = tostring(Properties.service), bin(TimeGenerated, 1h)",
+    "size": 1,
+    "title": "D6-P01 Failed logins and token errors by reason",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "barchart",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D6-P01b",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppRequests\n| where TimeGenerated > ago(range) and AppRoleName == '__APIM_ROLE__' and ResultCode in ('401', '413', '429')\n| summarize n = count() by ResultCode, client = ClientIP, bin(TimeGenerated, 5m)",
+    "size": 1,
+    "title": "D6-P01b Gateway 401/413/429 by caller",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "table",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D6-P02",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppTraces\n| where Message == 'access.denied' and TimeGenerated > ago(range) and (array_length(svc) == 0 or AppRoleName in (svc))\n| summarize attempts = count() by user_role = tostring(Properties.user_role), AppRoleName\n| order by attempts desc",
+    "size": 1,
+    "title": "D6-P02 403 by role and service",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "barchart",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D6-P03",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppTraces\n| where TimeGenerated > ago(range) and tostring(Properties.audit) =~ 'true' and Message in ('audit.read', 'audit.write')\n| summarize n = count() by user_role = tostring(Properties.user_role), resource_type = tostring(Properties.resource_type), action = tostring(Properties.action), bin(TimeGenerated, 1h)",
+    "size": 1,
+    "title": "D6-P03 Access to restricted records by role",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "barchart",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D6-P04",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppTraces\n| where TimeGenerated > ago(range) and tostring(Properties.audit) =~ 'true' and Message in ('audit.read', 'audit.write') and tostring(Properties.after_hours) =~ 'true'\n| where tostring(Properties.user_role) in ('receptionist', 'billing_officer', 'administrator')\n| summarize n = count() by user_role = tostring(Properties.user_role), resource_type = tostring(Properties.resource_type), AppRoleName, bin(TimeGenerated, 1h)",
+    "size": 1,
+    "title": "D6-P04 After-hours access",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "table",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D6-P05",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nlet hourly = AppTraces\n| where TimeGenerated > ago(range) and tostring(Properties.audit) =~ 'true' and Message == 'audit.read'\n| summarize n = count() by user_role = tostring(Properties.user_role), h = bin(TimeGenerated, 1h);\nlet base = hourly | summarize median_n = percentile(n, 50) by user_role;\nhourly | lookup base on user_role\n| where h > ago(24h) and n > 3 * max_of(median_n, 5)\n| project h, user_role, n, median_n",
+    "size": 1,
+    "title": "D6-P05 Unusual access volume",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "table",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  },
+  {
+   "type": 3,
+   "name": "D6-P06",
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let range = totimespan(strcat(tostring({TimeRange:seconds}), 's'));\nlet svc = dynamic([{Service}]);\nAppTraces\n| where TimeGenerated > ago(range) and tostring(Properties.audit) =~ 'true'\n| summarize n = count() by AppRoleName, bin(TimeGenerated, 1h)\n| render timechart",
+    "size": 1,
+    "title": "D6-P06 Audit-event volume",
+    "timeContextFromParameter": "TimeRange",
+    "queryType": 0,
+    "resourceType": "microsoft.operationalinsights/workspaces",
+    "visualization": "timechart",
+    "crossComponentResources": [
+     "__LAW_ID__"
+    ]
+   }
+  }
+ ],
+ "isLocked": false,
+ "fallbackResourceIds": [
+  "__APPI_ID__"
+ ],
+ "$schema": "https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json"
+}

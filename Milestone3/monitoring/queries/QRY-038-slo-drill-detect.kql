@@ -1,0 +1,8 @@
+let range = 365d;
+let svc = dynamic([]);
+// QRY-038 (SLO-008)  generated from monitoring/slo_drills.json by monitoring/apply.py (static datatable)
+datatable(drill: string, detect_minutes: real, at: datetime)
+[
+  'DRL-001', 0.0, datetime(2026-01-01)
+]
+| summarize sli = max(detect_minutes), good = countif(detect_minutes <= 5), valid = count()

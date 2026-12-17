@@ -1,0 +1,7 @@
+let range = 24h;
+let svc = dynamic([]);
+// QRY-018 events-published-vs-consumed: publish versus consume rate; D4-P03. AppMetrics.
+AppMetrics
+| where TimeGenerated > ago(range) and Name in ('sh.events.published', 'sh.events.consumed')
+| summarize n = sum(Sum) by Name, event_type = tostring(Properties.event_type), bin(TimeGenerated, 15m)
+| render timechart

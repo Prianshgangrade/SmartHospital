@@ -1,0 +1,26 @@
+{
+  "id": "ALR-003",
+  "name": "booking-latency",
+  "title": "Booking p95 latency",
+  "kind": "scheduled_query",
+  "severity": 3,
+  "window": "PT10M",
+  "frequency": "PT5M",
+  "runbook": "monitoring/runbook.md#alr-003-booking-latency",
+  "description": "p95 of POST /v1/appointments on appointment-service > 800 ms with >= 10 calls.",
+  "tags": {
+    "project": "smarthospital"
+  },
+  "action_group": "__ACTION_GROUP_ID__",
+  "rules": [
+    {
+      "suffix": null,
+      "scope": "__LAW_ID__",
+      "query": "AppRequests | where TimeGenerated > ago(10m) and AppRoleName == 'appointment-service' and Name == 'POST /v1/appointments'\n| summarize p95_ms = percentile(DurationMs, 95), calls = count() | where calls >= 10",
+      "operator": "GreaterThan",
+      "threshold": 800,
+      "aggregation": "Maximum",
+      "split_by": null
+    }
+  ]
+}

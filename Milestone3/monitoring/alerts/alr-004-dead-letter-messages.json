@@ -1,0 +1,35 @@
+{
+  "id": "ALR-004",
+  "name": "dead-letter-messages",
+  "title": "Dead-letter messages",
+  "kind": "metric+scheduled_query",
+  "severity": 2,
+  "window": "PT15M",
+  "frequency": "PT5M",
+  "runbook": "monitoring/runbook.md#alr-004-dead-letter-messages",
+  "description": "Service Bus DeadletteredMessages > 0 in 3 consecutive 5-min bins, or sh.events.dead_lettered sum > 5 in 10 min.",
+  "tags": {
+    "project": "smarthospital"
+  },
+  "action_group": "__ACTION_GROUP_ID__",
+  "rules": [
+    {
+      "suffix": "sb",
+      "scope": "servicebus:__SB_NAMESPACE__",
+      "metric": "DeadletteredMessages",
+      "operator": "GreaterThan",
+      "threshold": 0,
+      "aggregation": "Maximum",
+      "split_by": "EntityName"
+    },
+    {
+      "suffix": "log",
+      "scope": "__LAW_ID__",
+      "query": "AppMetrics | where TimeGenerated > ago(10m) and Name == 'sh.events.dead_lettered' | summarize dead = sum(Sum)",
+      "operator": "GreaterThan",
+      "threshold": 5,
+      "aggregation": "Maximum",
+      "split_by": null
+    }
+  ]
+}

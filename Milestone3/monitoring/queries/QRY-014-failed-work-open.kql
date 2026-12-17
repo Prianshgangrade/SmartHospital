@@ -1,0 +1,8 @@
+let range = 24h;
+let svc = dynamic([]);
+// QRY-014 failed-work-open: open failed_work per service and kind (latest gauge value); D4-P07. AppMetrics.
+AppMetrics
+| where TimeGenerated > ago(range) and Name == 'sh.failed_work.open'
+| summarize arg_max(TimeGenerated, Sum, ItemCount) by service = tostring(Properties.service), kind = tostring(Properties.kind)
+| project service, kind, open = Sum / ItemCount, TimeGenerated
+| where open > 0
