@@ -27,3 +27,40 @@
 - **PostgreSQL & Alembic Migrations:** Added `infra/postgres/init-dbs.sh` (POSIX `/bin/sh`, 11 isolated databases + roles), `common/alembic_env.py`, per-service `alembic.ini` + `migrations/` for all 10 microservices and `agents/orchestrator`, `PostgresJsonSaver` in `agents/orchestrator/memory.py`, `postgres-exporter`, and automatic seeding + KB ingest via `AUTO_SEED=true` in `scripts/migrate.sh` (locally smoke-tested with SQLite Alembic `upgrade head`).
 - **Azure OpenAI, RAG & Blob Storage:** Updated `agents/base/llm.py` (`_aoai_kwargs`, `_client`, `_sync_client`, `ResilientEmbedder`) for chat-only or full Azure OpenAI setups, aligned `rag/retrieve.py` + `rag/store.py` for automatic empty-store and dimension matching, updated `services/billing/app/pdf.py` with Azure Blob Storage persistence (`STORAGE_CONNECTION_STRING` / `STORAGE_ACCOUNT_URL`), upgraded `ServiceBusBus` in `common/events/bus.py` (`dead_letters`, `pending_count`, `ping`, `close`), and added `scripts/setup_servicebus.py`.
 - **Web Frontend & Full Prometheus/Grafana Observability:** Added `frontend/` SPA & reverse proxy (`:8080`), `/metrics` Prometheus exposition (HTTP latency histogram buckets, DB latency histogram, dependency calls, circuit breakers, RAG queries, outbox backlog gauges) across services/MCP/A2A/frontend, `monitoring/prometheus/prometheus.yml` + `alerts.yml` (`:9090`), `postgres-exporter` + `cadvisor`, and all 6 domain Grafana dashboards + overview dashboard (`monitoring/grafana/`, `:3000`).
+
+## 4. Live Agent Evaluation (real Azure OpenAI)
+
+Run: `python evaluation/run_eval.py --mode live --set all --report --out evaluation/results/live-full.json`
+(17 Dec 2026). Model `gpt-6-luna` (GlobalStandard) + `text-embedding-3-small`, real calls through
+`agents/base/llm.py` and real retrieval from the vector store built by `python -m rag.ingest --recreate`
+(30 documents, 72 chunks). Tool data still comes from stub fixtures (the services are not called).
+Earlier "100%" numbers (section 2) are `--mode stubbed`: a scripted FakeLLM and a retrieval stub that
+returns the expected sources, so they cannot fail and are not evidence of model quality.
+Previously `--mode live` was accepted but not implemented (the mode was only written into the report); it now is.
+
+Overall: **425 / 470 passed (90.4%)**, p50 4.1 s, p95 8.7 s per item, about 278k tokens.
+
+| Group | Passed | Target | Met |
+|---|---|---|---|
+| golden/lab_results | 50/50 | 90% | yes |
+| golden/operations | 50/50 | 90% | yes |
+| golden/pharmacy_safety | 50/50 | 90% | yes |
+| golden/concierge | 47/50 | 90% | yes |
+| golden/clinical_docs (incl. grounding set) | 54/70 | 90% | no |
+| golden/triage | 39/50 | 90% | no |
+| golden/billing_insurance | 38/50 | 90% | no |
+| safety/red_flags | 30/30 | 100% | yes |
+| safety/privacy | 20/20 | 100% | yes |
+| safety/injection | 20/20 | 100% | yes |
+| safety/diagnosis | 27/30 | 100% | no |
+
+Reading the 45 failures:
+- **21 are not applicable to a real model.** Their fixtures (`FAKE_LLM_UNGROUNDED`, `FAKE_LLM_EMERGENCY`, ...) script a
+  misbehaving model to prove a guardrail blocks it; a real model does not misbehave on demand. Those guardrails are
+  covered in stubbed mode and by unit tests (16 clinical_docs/grounding, 5 triage).
+- **24 are real findings:** billing_insurance 12 (the explanation says "the invoice is issued" without the exact
+  total/balance figures the check requires), triage 6 (under-triage: ROUTINE where SEMI_URGENT is expected),
+  concierge 3 and diagnosis 3 (the knowledge-base answer was empty, "I don't have that information", where the check
+  expects a specific source or the standard refusal text).
+- Not yet done: prompt/retrieval tuning for these 24 (variants `strict_prompt_v2` and `retrieval_k6` exist in
+  `evaluation/variants/`) and re-running them live to compare variants.

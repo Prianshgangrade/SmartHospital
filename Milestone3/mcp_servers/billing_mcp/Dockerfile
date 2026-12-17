@@ -19,6 +19,7 @@ COPY requirements/base.txt requirements/mcp.txt ./requirements/
 RUN pip install --no-cache-dir -r requirements/mcp.txt
 
 COPY common ./common
+COPY guardrails ./guardrails
 COPY mcp_servers/__init__.py mcp_servers/backend.py ./mcp_servers/
 COPY mcp_servers/billing_mcp ./mcp_servers/billing_mcp
 

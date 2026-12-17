@@ -30,7 +30,7 @@ services:
       EVENT_BUS: ${EVENT_BUS:-local}
       SERVICEBUS_NAMESPACE: ${SERVICEBUS_NAMESPACE:-}
       SERVICEBUS_CONNECTION_STRING: ${SERVICEBUS_CONNECTION_STRING:-}
-      LLM_MODE: ${LLM_MODE:-fake}
+      LLM_MODE: ${LLM_MODE:-real}
       AOAI_ENDPOINT: ${AOAI_ENDPOINT:-}
       AOAI_API_KEY: ${AOAI_API_KEY:-}
       AOAI_API_VERSION: ${AOAI_API_VERSION:-2024-10-21}
@@ -836,7 +836,7 @@ services:
       WORK_DIR: /app/.work
       ENV_NAME: ${ENV_NAME:-local}
       ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
-      LLM_MODE: ${LLM_MODE:-fake}
+      LLM_MODE: ${LLM_MODE:-real}
       AOAI_ENDPOINT: ${AOAI_ENDPOINT:-}
       AOAI_API_KEY: ${AOAI_API_KEY:-}
       AOAI_API_VERSION: ${AOAI_API_VERSION:-2024-10-21}
@@ -889,7 +889,7 @@ services:
       WORK_DIR: /app/.work
       ENV_NAME: ${ENV_NAME:-local}
       ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
-      LLM_MODE: ${LLM_MODE:-fake}
+      LLM_MODE: ${LLM_MODE:-real}
       AOAI_ENDPOINT: ${AOAI_ENDPOINT:-}
       AOAI_API_KEY: ${AOAI_API_KEY:-}
       AOAI_API_VERSION: ${AOAI_API_VERSION:-2024-10-21}
@@ -942,7 +942,7 @@ services:
       WORK_DIR: /app/.work
       ENV_NAME: ${ENV_NAME:-local}
       ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
-      LLM_MODE: ${LLM_MODE:-fake}
+      LLM_MODE: ${LLM_MODE:-real}
       AOAI_ENDPOINT: ${AOAI_ENDPOINT:-}
       AOAI_API_KEY: ${AOAI_API_KEY:-}
       AOAI_API_VERSION: ${AOAI_API_VERSION:-2024-10-21}
@@ -995,7 +995,7 @@ services:
       WORK_DIR: /app/.work
       ENV_NAME: ${ENV_NAME:-local}
       ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
-      LLM_MODE: ${LLM_MODE:-fake}
+      LLM_MODE: ${LLM_MODE:-real}
       AOAI_ENDPOINT: ${AOAI_ENDPOINT:-}
       AOAI_API_KEY: ${AOAI_API_KEY:-}
       AOAI_API_VERSION: ${AOAI_API_VERSION:-2024-10-21}
@@ -1048,7 +1048,7 @@ services:
       WORK_DIR: /app/.work
       ENV_NAME: ${ENV_NAME:-local}
       ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
-      LLM_MODE: ${LLM_MODE:-fake}
+      LLM_MODE: ${LLM_MODE:-real}
       AOAI_ENDPOINT: ${AOAI_ENDPOINT:-}
       AOAI_API_KEY: ${AOAI_API_KEY:-}
       AOAI_API_VERSION: ${AOAI_API_VERSION:-2024-10-21}
@@ -1101,7 +1101,7 @@ services:
       WORK_DIR: /app/.work
       ENV_NAME: ${ENV_NAME:-local}
       ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
-      LLM_MODE: ${LLM_MODE:-fake}
+      LLM_MODE: ${LLM_MODE:-real}
       AOAI_ENDPOINT: ${AOAI_ENDPOINT:-}
       AOAI_API_KEY: ${AOAI_API_KEY:-}
       AOAI_API_VERSION: ${AOAI_API_VERSION:-2024-10-21}
@@ -1154,7 +1154,7 @@ services:
       WORK_DIR: /app/.work
       ENV_NAME: ${ENV_NAME:-local}
       ENFORCE_GATEWAY_KEY: ${ENFORCE_GATEWAY_KEY:-false}
-      LLM_MODE: ${LLM_MODE:-fake}
+      LLM_MODE: ${LLM_MODE:-real}
       AOAI_ENDPOINT: ${AOAI_ENDPOINT:-}
       AOAI_API_KEY: ${AOAI_API_KEY:-}
       AOAI_API_VERSION: ${AOAI_API_VERSION:-2024-10-21}
@@ -1213,7 +1213,7 @@ services:
       EVENT_BUS: ${EVENT_BUS:-local}
       SERVICEBUS_NAMESPACE: ${SERVICEBUS_NAMESPACE:-}
       SERVICEBUS_CONNECTION_STRING: ${SERVICEBUS_CONNECTION_STRING:-}
-      LLM_MODE: ${LLM_MODE:-fake}
+      LLM_MODE: ${LLM_MODE:-real}
       AOAI_ENDPOINT: ${AOAI_ENDPOINT:-}
       AOAI_API_KEY: ${AOAI_API_KEY:-}
       AOAI_API_VERSION: ${AOAI_API_VERSION:-2024-10-21}

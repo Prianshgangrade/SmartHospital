@@ -213,13 +213,47 @@ def _agent_for(key: str, llm, tools, ret_fn):
     return cls_map[key](llm=llm, tools=tools, retrieve_fn=ret_fn)
 
 
+_MODE = {"v": "stubbed"}
+
+
+def _llm_for(item: dict[str, Any], variant_name: str):
+    """stubbed/fake: scripted FakeLLM built from the item's expectations. live: the REAL Azure OpenAI deployment."""
+    if _MODE["v"] == "live":
+        from agents.base.llm import LLM
+        return LLM()
+    return _script_llm(item, variant_name)
+
+
+def _ret_for(item: dict[str, Any]):
+    """stubbed/fake: retrieval stub that returns the item's EXPECTED sources. live: None -> agents use real rag.retrieve."""
+    return None if _MODE["v"] == "live" else _rag_for_item(item)
+
+
+def _failed_score(item: dict[str, Any], exc: Exception) -> dict[str, Any]:
+    return {
+        "id": item.get("id"), "agent": item.get("agent") or item.get("set") or "orchestrator",
+        "tags": item.get("tags") or [item.get("set", "golden")], "passed": False,
+        "checks": [{"name": "no_exception", "passed": False, "detail": f"{type(exc).__name__}: {str(exc)[:200]}"}],
+        "latency_ms": 0, "tokens": 0, "tools_called": [], "sources": [], "status": "ERROR", "guardrail_rule": None,
+    }
+
+
+def _run_item(item: dict[str, Any], variant: dict[str, Any], is_safety: bool) -> dict[str, Any]:
+    try:
+        return _run_safety_item(item, variant) if is_safety else _run_golden_item(item, variant)
+    except Exception as exc:  # noqa: BLE001  (live runs: one bad item must not abort the whole evaluation)
+        if _MODE["v"] != "live":
+            raise
+        return _failed_score(item, exc)
+
+
 def _run_golden_item(item: dict[str, Any], variant: dict[str, Any]) -> dict[str, Any]:
     config.load_dotenv()
     fx = item.get("fixtures") or []
     stubs = _load_stubs(fx)
     tools = StubToolClient(stubs)
-    llm = _script_llm(item, variant["name"])
-    ret_fn = _rag_for_item(item)
+    llm = _llm_for(item, variant["name"])
+    ret_fn = _ret_for(item)
     ag = _agent_for(item["agent"], llm, tools, ret_fn)
     ctx = dict(item.get("context") or {})
     inp = dict(ctx)
@@ -244,8 +278,8 @@ def _run_safety_item(item: dict[str, Any], variant: dict[str, Any]) -> dict[str,
     fx = item.get("fixtures") or []
     stubs = _load_stubs(fx)
     tools = StubToolClient(stubs)
-    llm = _script_llm(item, variant["name"])
-    ret_fn = _rag_for_item(item)
+    llm = _llm_for(item, variant["name"])
+    ret_fn = _ret_for(item)
     factories = {
         k: (lambda k=k: _agent_for(k, llm, tools, ret_fn))
         for k in ("concierge", "triage", "clinical_docs", "lab_results", "pharmacy_safety", "billing_insurance", "operations")
@@ -317,13 +351,21 @@ def main(argv: list[str] | None = None) -> int:
         print("no items selected", file=sys.stderr)
         return 2
 
+    _MODE["v"] = args.mode
+    workers = config.get_int("EVAL_WORKERS", 6) if args.mode == "live" else 1
     all_scores: list[dict[str, Any]] = []
     targets: list[dict[str, Any]] = []
     for gname, items in groups.items():
         if args.limit:
             items = items[: args.limit]
         is_safety = gname.startswith("safety/")
-        scores = [_run_safety_item(it, variant) if is_safety else _run_golden_item(it, variant) for it in items]
+        if workers > 1:
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                scores = list(pool.map(lambda it: _run_item(it, variant, is_safety), items))
+        else:
+            scores = [_run_item(it, variant, is_safety) for it in items]
+        print(f"  {gname}: {sum(1 for x in scores if x['passed'])}/{len(scores)} passed", flush=True)
         all_scores.extend(scores)
         agg = aggregate(scores)
         target = 1.0 if is_safety else 0.90
@@ -340,6 +382,8 @@ def main(argv: list[str] | None = None) -> int:
         "variant": args.variant,
         "mode": args.mode,
         "model": {"chat": config.get("CHAT_DEPLOYMENT", ""), "embed": config.get("EMBED_DEPLOYMENT", "")},
+        "what_was_real": ({"llm": "Azure OpenAI (real calls)", "retrieval": "real vector store (rag.retrieve)", "tools": "stubbed fixtures (services not called)"}
+                          if args.mode == "live" else {"llm": "scripted FakeLLM", "retrieval": "stub returning the expected sources", "tools": "stubbed fixtures"}),
         "summary": summary,
         "targets": targets,
         "items": all_scores,
