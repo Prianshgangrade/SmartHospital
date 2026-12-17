@@ -28,6 +28,16 @@ REQUIRED_DOCS = [
     "docs/drills/DRL-006.md",
     "monitoring/runbook.md",
     "monitoring/error_catalogue.md",
+    "services/identity/README.md",
+    "services/patient/README.md",
+    "services/doctor_staff/README.md",
+    "services/appointment/README.md",
+    "services/emr/README.md",
+    "services/lab/README.md",
+    "services/pharmacy/README.md",
+    "services/billing/README.md",
+    "services/bed_ward/README.md",
+    "services/notification/README.md",
 ]
 
 OPENAPI_PATHS = [
