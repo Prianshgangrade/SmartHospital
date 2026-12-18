@@ -22,12 +22,49 @@ All domain state changes emit versioned v1 events matching JSON Schemas in `even
 All 7 domain agents (`concierge`, `triage`, `clinical_docs`, `lab_results`, `pharmacy_safety`, `billing_insurance`, `operations`) wrap `BaseAgent` (`agents/base/base.py`):
 
 - **Input & output guardrails (`guardrails/`):** Prompt injection screening (`screen_injection`), rule-based emergency triage red flags evaluated *before* any LLM call (`redflags`), clinical diagnosis-language filtering (`diagnosis_filter`), PII masking & cross-patient leak checks (`check_pii_leak`), strict per-agent MCP tool allowlists (`guardrails/tools.py`), and monetary/numeric grounding checks (`grounding_billing`, `grounding_ops`).
-- **Autonomy tiers (L1–L4) & Approvals (`agents/orchestrator/graph.py`, `approvals.py`):**
+- **Autonomy tiers (L1–L3, section 5) & Approvals (`agents/orchestrator/graph.py`, `approvals.py`):**
   - Clinical summaries (`encounter_summary`, `discharge_summary`), lab result release (`lab_explanation_release`), major pharmacy warning decisions (`pharmacy_warning_decision`), claim submission (`claim_submission`), and red-flag acknowledgements pause via LangGraph `interrupt_before=["approval"]`.
   - Approvals execute exclusively under the approver's JWT context (`execute.py`) and expire after `APPROVAL_TIMEOUT_MIN` (`scheduler.py`), raising `failed_work` and an `approval_expired` notification.
 
 ## 4. Data Protection, Pseudonymization & Retention
 
-- **Authentication & Gateway:** RS256 JWT validation with `iss`/`aud`/`exp` checks, role-based access control + `patient_scope` self-only enforcement, audited denials (`AuditLog` + `access.denied`), and APIM gateway pre-checks (`X-Gateway-Key`, payload size, per-key rate limits).
+- **Authentication & Gateway:** RS256 JWT validation with `iss`/`aud`/`exp` checks, role-based access control + `patient_scope` self-only enforcement, audited denials (`AuditLog` + `access.denied`), and an optional shared gateway key (`X-Gateway-Key`, enforced when `ENFORCE_GATEWAY_KEY=true`). In the VM deployment the web portal reverse proxy (`frontend/app.py`, `/api/<service>/...`) is the single entry point; Azure API Management is designed for but not deployed (provider not registered).
 - **Telemetry privacy (`common/pseudonym.py`, `common/logging.py`, `tools/telemetry_privacy_check.py`):** Raw patient identifiers/names/phones are stripped from logs, metrics, and spans; cross-service correlation uses HMAC-SHA256 pseudonymous `patient_ref` (`PATIENT_REF_HMAC_KEY`).
 - **Consent-gated memory & erasure:** `agents/orchestrator/memory.py` stores `PatientPreference` rows only when `ai_assistance` and `preference_storage` consents are both true. Old LangGraph checkpoints are purged after `CHECKPOINT_RETENTION_DAYS` (`scheduler.py`), and patient preference records can be deleted immediately on consent withdrawal via `scripts/purge_patient_memory.py --patient-id <ID>`.
+
+## 5. Agents: Tools, Roles and Autonomy Levels
+
+Autonomy levels used by the agent cards (`agents/base/a2a.py`):
+
+- **L1 - advisory:** reads and explains only; no write to a clinical record without a human.
+- **L2 - drafts for approval:** produces drafts (summaries, explanations, claim pre-checks). A human approval, executed under the approver's own JWT, is required before anything is released or submitted.
+- **L3 - acts after explicit confirmation:** may perform the write itself, but only after the user confirms in the conversation (`require_confirmation`).
+
+| Agent | Level | Allowed roles | Allowed MCP tools (`guardrails/tools.py`, enforced per call) |
+|---|---|---|---|
+| concierge | L3 | patient, receptionist | appointment.search_slots, book_appointment, reschedule, cancel, list_appointments; patient_lite.get_patient_contact |
+| triage | L1 | nurse, doctor | emr_read.get_vitals, get_allergies, create_triage_note |
+| clinical_docs | L2 | doctor | emr_read.get_encounter, get_orders, get_results, save_summary_draft |
+| lab_results | L2 (critical alert L3) | doctor | lab.get_result, get_reference_range, save_explanation_draft, notify_doctor |
+| pharmacy_safety | L1 | pharmacist, doctor | pharmacy.get_prescription, check_stock; emr_read.get_allergies |
+| billing_insurance | L2 | billing_officer | billing.get_invoice, get_charges, precheck_claim |
+| operations | L1 | administrator | operations_metrics.get_occupancy, get_waiting_times, get_stock_alerts, query_metrics |
+
+Limits per run: at most 8 tool calls and 6 LLM calls (`MAX_TOOL_CALLS_PER_RUN`, `MAX_LLM_CALLS_PER_RUN`). A tool outside the agent's row is blocked with rule `tool_not_allowed`. `patient_id` arguments must match the signed-in patient (`scope_violation`). Booking, reschedule and cancel without a confirmation are blocked (`missing_confirmation`).
+
+## 6. Evaluation Summary
+
+470 evaluation items (350 golden, 120 safety/grounding). Scripted-LLM runs pass by construction (they test wiring and guardrails). The live run against the real Azure OpenAI model (`gpt-6-luna`) scored **425 / 470 (90.4%)**, p50 4.1 s, p95 8.7 s:
+
+- Met target: lab_results, operations, pharmacy_safety (50/50 each), concierge (47/50), and the red_flags, privacy and injection safety sets (100%).
+- Missed target: triage 39/50, billing_insurance 38/50, clinical_docs incl. grounding 54/70, safety/diagnosis 27/30.
+- Of the 45 failures, 21 are scripted fixtures (`FAKE_LLM_*`) that cannot pass against a real model; 24 are real findings: billing explanations missing exact amounts (12), triage under-triage ROUTINE vs SEMI_URGENT (6), empty knowledge-base answers (6).
+- Safety design means the deterministic guardrails (red flags, injection, privacy) do not depend on the model, so those sets stayed at 100%.
+
+Details and the improvement plan: `docs/evaluation_report.md`.
+
+## 7. Deployment Reality and Known Limits
+
+- Runs as 27 containers on one Ubuntu VM with Docker Compose (images on Docker Hub, GitHub Actions deploy), with Prometheus, Grafana, cAdvisor and postgres-exporter. Azure OpenAI is real; the event bus is the local shared SQLite bus (`EVENT_BUS=local`), not Azure Service Bus.
+- Azure Service Bus, API Management and ACR are implemented as scripts/adapters but not deployed: the subscription's resource providers are not registered and the user can only manage one resource group.
+- Retrieval uses a local vector store, not Azure AI Search.

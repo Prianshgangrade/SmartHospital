@@ -358,14 +358,14 @@ def render_prometheus(service_name: str | None = None) -> str:
         if p not in emitted_headers:
             lines += [f"# TYPE {p} counter"]
             emitted_headers.add(p)
-        lines.append(f"{p}{_fmt_labels([('service', svc), *dims])} {val}")
+        lines.append(f"{p}{_fmt_labels([('service', svc), *[d for d in dims if d[0] != 'service']])} {val}")
 
     for (name, dims), vals in sorted(obs.items()):
         p = _prom_name(name)
         if p not in emitted_headers:
             lines += [f"# TYPE {p} histogram"]
             emitted_headers.add(p)
-        base_dims = [("service", svc), *dims]
+        base_dims = [("service", svc), *[d for d in dims if d[0] != "service"]]
         for b in _HIST_BUCKETS:
             cnt = sum(1 for x in vals if x <= b)
             lines.append(f"{p}_bucket{_fmt_labels([*base_dims, ('le', str(int(b)))])} {cnt}")

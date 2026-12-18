@@ -64,3 +64,22 @@ Reading the 45 failures:
   expects a specific source or the standard refusal text).
 - Not yet done: prompt/retrieval tuning for these 24 (variants `strict_prompt_v2` and `retrieval_k6` exist in
   `evaluation/variants/`) and re-running them live to compare variants.
+
+## 5. Load Test (Locust, local native stack)
+
+**Where it ran:** the local native stack on the development machine (Windows, one uvicorn process per service, SQLite, fake LLM), not the VM. The VM was unavailable, so no VM load numbers exist. Locust and the services ran on the same machine, through the web portal proxy (`:8080`).
+
+Command (PowerShell, `API_PREFIX=/api` routes through the portal; portal back-end URLs set to `127.0.0.1` because Windows `localhost` resolution added about 280 ms per call):
+```
+locust -f tests/load/locustfile.py --host http://127.0.0.1:8080 --headless -u 10 -r 1 -t 3m --csv=docs/load_results
+```
+Flows: login, slot search (weight 3), slot search + booking with idempotency key (weight 1; HTTP 409 on a taken slot counts as success, it is the double-booking guard). 10 virtual users, 3 minutes. Raw data: `docs/load_results_stats.csv`.
+
+| Endpoint | Requests | Failures | p50 (ms) | p90 (ms) | p95 (ms) | SLO 800 ms |
+|---|---:|---:|---:|---:|---:|---|
+| POST /api/identity/v1/auth/login | 10 | 0 | 370 | 1472 | 1472 | not met |
+| GET slots (department search) | 690 | 0 | 1300 | 2000 | 3300 | **not met** |
+| POST book | 187 | 0 | 570 | 1300 | 1600 | **not met** |
+| Aggregated | 887 | 0 | 1100 | 1900 | 3200 | **not met** |
+
+**Result: the 800 ms p95 SLO was not met on this setup** (0 failures, about 5 requests/s). Measured breakdown for one user: slot search direct to the appointment service (:8104) takes about 66 ms (p95 74 ms); through the portal it took about 470 ms with `localhost` and about 193 ms with `127.0.0.1`. Under 10 concurrent users latency rises to seconds, which points to single-process services and the portal opening a new HTTP client per request. Not tuned; the numbers are not representative of the VM or Azure. Possible fixes: reuse one HTTP client in the portal proxy, run several workers per service.
